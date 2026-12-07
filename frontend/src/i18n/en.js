@@ -112,6 +112,7 @@ const en = {
   "Backup": "Backup",
   "Fechar": "Close",
   "Um arquivo .zip por dia com todos os mapas, o catálogo de modelos e o banco completo (usuários e histórico). Para recuperar mapas, importe o .zip na tela de projetos.": "One .zip file per day with every map, the device model catalog and the full database (users and history). To recover maps, import the .zip on the projects screen.",
+  "Guarde também uma cópia do arquivo secret.key da pasta de dados: ele não vai no .zip (por segurança) e sem ele as senhas salvas e o 2FA não funcionam num banco restaurado.": "Also keep a copy of the secret.key file from the data folder: it is not in the .zip (for security) and without it the saved passwords and 2FA do not work on a restored database.",
   "Carregando...": "Loading...",
   "Backup automático diário": "Daily automatic backup",
   "Pasta de destino": "Destination folder",

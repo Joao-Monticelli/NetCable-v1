@@ -68,6 +68,8 @@ docker compose up -d
 
 Open `http://SERVER-IP:8080`. On the first visit NetCable asks you to **create the admin account** —
 there are no default passwords. A secret key is generated automatically in the data folder.
+Until that account exists, whoever opens the page first becomes the admin: create it right after starting
+the container (or set `ADMIN_USER` / `ADMIN_PASSWORD`). See [Running in production](#running-in-production).
 
 Or with plain Docker:
 
@@ -76,7 +78,7 @@ docker run -d --name netcable -p 8080:8080 -v netcable-data:/app/data --restart 
 ```
 
 Images are published for **amd64** and **arm64** (Raspberry Pi 4/5). Pin a version with
-`ghcr.io/joao-monticelli/netcable:1.0.0` if you prefer controlled upgrades.
+`ghcr.io/joao-monticelli/netcable:1.1.0` if you prefer controlled upgrades.
 
 ### TrueNAS SCALE
 
@@ -109,6 +111,23 @@ Values set in the UI take precedence over the environment variables.
 | `METRICS_TOKEN` | — | Enables `/metrics` for Prometheus, protected by this Bearer token |
 | `METRICS_PUBLIC` | — | `true` enables `/metrics` without a token (only on a trusted network) |
 | `AUDIT_RETENTION_DAYS` | `365` | Days the audit log is kept (`0` = forever) |
+| `SESSION_HOURS` | `24` | How long a login lasts before asking for the password again |
+| `LOGIN_MAX_FAILURES_IP` | `20` | Failed logins from one IP address in 5 minutes before that address must wait (5 per user name) |
+| `FORWARDED_ALLOW_IPS` | `127.0.0.1` | Behind a reverse proxy: the proxy's address, so logins and the audit log see the real client IP |
+
+## Running in production
+
+- **Create the admin account right away** (or set `ADMIN_USER` / `ADMIN_PASSWORD`): until it exists, the first-run screen is open to anyone who reaches the page.
+- **Use HTTPS.** The container serves plain HTTP; put a reverse proxy in front (Caddy, Nginx Proxy Manager, Traefik)
+  and do not expose port 8080 to the internet. Set `FORWARDED_ALLOW_IPS` to the proxy's address (or `*` if only the proxy can reach the container),
+  otherwise every login looks like it comes from the proxy and the per-IP login limit applies to everybody at once.
+- **Keep a copy of `data/secret.key`** apart from the backups (see [Backups & restore](#backups--restore)).
+- **Pin a version** (`ghcr.io/joao-monticelli/netcable:1.1.0`) and upgrade on purpose.
+- **Turn on 2FA** for admin accounts (My profile).
+- Sessions last `SESSION_HOURS` (24 h). Changing a password ends that user's other sessions; so does an admin resetting
+  the password, disabling the account or removing its 2FA.
+- `/api/health` only answers `status`, `api` and `version`; the full diagnostics (database path, monitor, alert channels)
+  are at `/api/health/details` for logged-in users (⚙️ → Diagnostics).
 
 ## Large networks: shortcuts between maps
 
@@ -295,6 +314,10 @@ already leaked secrets safe again.
 - Each `.zip` contains `netcable.db` (everything: users, history, settings), one JSON per map and the model catalog.
 - **Restore maps:** on the projects screen click **Import** and choose the `.zip` (or a single map `.json`). Imports always create new projects; nothing is overwritten.
 - **Restore everything:** stop the container and replace `data/netcable.db` with the one inside the `.zip`.
+  Also put back the `data/secret.key` of the same installation.
+- **`secret.key` is not in the `.zip`** (whoever holds a backup could otherwise decrypt the stored passwords).
+  Keep a copy of it somewhere safe: a database restored without its key loses the SNMP/e-mail/alert passwords, and
+  users with 2FA cannot log in (an admin can remove their 2FA, see [Two-factor authentication](#two-factor-authentication)).
 
 The database is also copied automatically to `data/backups/` before any schema upgrade.
 

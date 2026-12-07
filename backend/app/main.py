@@ -26,6 +26,7 @@ from .nucleo import (  # noqa: F401 (tests use app.main.*)
     abrir_config,
     criar_token,
     get_canais_config,
+    get_current_user,
     get_db,
     get_smtp_config,
     iso_utc,
@@ -96,6 +97,19 @@ async def security_headers(request: Request, call_next):
 
 @app.get("/api/health")
 def health_check(db: Session = Depends(get_db)):
+    """Public liveness check (Docker HEALTHCHECK, uptime monitors): no internal details."""
+    try:
+        db.execute(text("SELECT 1"))
+        database_ok = True
+    except Exception:
+        database_ok = False
+    return JSONResponse({"status": "ok" if database_ok else "degraded", "api": "online", "version": VERSAO},
+                        status_code=200 if database_ok else 503)
+
+
+@app.get("/api/health/details")
+def health_details(db: Session = Depends(get_db), user=Depends(get_current_user)):
+    """Full diagnostics (database path, monitor, alert channels, security): logged-in users only."""
     database_ok = False
     database_error = None
     try:

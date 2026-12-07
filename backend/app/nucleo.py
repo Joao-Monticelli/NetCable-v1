@@ -71,7 +71,11 @@ FUSO_PADRAO = os.getenv("TZ", "America/Sao_Paulo")
 ALGORITHM = "HS256"
 
 
-ACCESS_TOKEN_EXPIRE_MINUTES = 60 * 24 * 7
+# How long a login lasts (hours). Shorter limits the damage of a leaked token.
+SESSION_HOURS = max(1, int(os.getenv("SESSION_HOURS", "24")))
+
+
+ACCESS_TOKEN_EXPIRE_MINUTES = 60 * SESSION_HOURS
 
 
 def iso_utc(momento):
@@ -151,6 +155,7 @@ def verificar_senha(senha_plana, senha_hash):
 
 
 def criar_token(data: dict):
+    """Login token. Pass "sv" (the user's sessao_versao) so that a password change ends it."""
     to_encode = data.copy()
     expire = datetime.now(timezone.utc) + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
     to_encode.update({"exp": expire})
@@ -170,7 +175,14 @@ def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(
     user = crud.get_usuario(db, username=username)
     if user is None or not user.ativo:
         raise credentials_exception
+    # Tokens issued before the last password change / reset are no longer valid.
+    if int(payload.get("sv") or 0) != (user.sessao_versao or 0):
+        raise credentials_exception
     return user
+
+
+def token_do_usuario(user: models.Usuario):
+    return criar_token(data={"sub": user.username, "sv": user.sessao_versao or 0})
 
 
 def requer_editor(user: models.Usuario = Depends(get_current_user)):

@@ -52,6 +52,10 @@ export default function BackupModal({ onClose }) {
         <p style={{ color: '#94a3b8', fontSize: '13px', marginBottom: '14px', lineHeight: 1.45 }}>
           {t('Um arquivo .zip por dia com todos os mapas, o catálogo de modelos e o banco completo (usuários e histórico). Para recuperar mapas, importe o .zip na tela de projetos.')}
         </p>
+        <p style={{ color: '#f59e0b', fontSize: '12px', marginBottom: '14px', lineHeight: 1.45, display: 'flex', gap: '6px' }}>
+          <AlertTriangle size={14} style={{ flexShrink: 0, marginTop: '2px' }} />
+          {t('Guarde também uma cópia do arquivo secret.key da pasta de dados: ele não vai no .zip (por segurança) e sem ele as senhas salvas e o 2FA não funcionam num banco restaurado.')}
+        </p>
 
         {!cfg ? <div style={{ color: '#94a3b8' }}><Loader2 size={16} className="spin" /> {t('Carregando...')}</div> : (
           <form onSubmit={salvar} style={{ display: 'grid', gap: '12px' }}>

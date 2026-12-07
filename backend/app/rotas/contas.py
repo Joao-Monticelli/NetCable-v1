@@ -24,13 +24,13 @@ from ..nucleo import (
     USERNAME_RE,
     VERSAO,
     abrir_config,
-    criar_token,
     get_current_user,
     get_db,
     logger,
     proteger_config,
     pwd_context,
     requer_admin,
+    token_do_usuario,
     verificar_senha,
 )
 from ..monitoramento import enviar_relatorio
@@ -94,9 +94,11 @@ def concluir_setup(dados: SetupIn, request: Request, db: Session = Depends(get_d
             crud.atualizar_usuario(db, admin.id, idioma=dados.idioma)
     logger.info("Primeiro acesso concluído: administrador '%s' criado", username)
     auditoria.registrar(db, username, "setup.admin_criado", request=request)
-    return {"access_token": criar_token(data={"sub": username}), "token_type": "bearer"}
+    return {"access_token": token_do_usuario(admin), "token_type": "bearer"}
 
 
+# Failed logins in the last LOGIN_WINDOW_SECONDS, per user name (str key) and per client
+# IP (("ip", address) key, so that no typed user name can collide with it).
 login_failures = defaultdict(list)
 
 
@@ -104,6 +106,42 @@ LOGIN_WINDOW_SECONDS = 300
 
 
 LOGIN_MAX_FAILURES = 5
+
+
+# Per IP: stops one machine from trying many different user names. Behind a reverse proxy,
+# set FORWARDED_ALLOW_IPS to the proxy address so the real client IP is used.
+LOGIN_MAX_FAILURES_IP = max(1, int(os.getenv("LOGIN_MAX_FAILURES_IP", "20")))
+
+
+# Checked when the user does not exist, so the answer takes as long as for a real user
+# (the response time does not reveal which user names exist).
+_HASH_FICTICIO = pwd_context.hash(secrets.token_urlsafe(16))
+
+
+def _ip_do_cliente(request: Request):
+    return ("ip", request.client.host if request.client else "?")
+
+
+def _falhas_recentes(chave, agora):
+    recentes = [momento for momento in login_failures.get(chave, ()) if agora - momento < LOGIN_WINDOW_SECONDS]
+    if recentes:
+        login_failures[chave] = recentes
+    else:
+        login_failures.pop(chave, None)
+    return recentes
+
+
+def _login_bloqueado(username, request: Request, agora):
+    return (len(_falhas_recentes(username, agora)) >= LOGIN_MAX_FAILURES
+            or len(_falhas_recentes(_ip_do_cliente(request), agora)) >= LOGIN_MAX_FAILURES_IP)
+
+
+def _registrar_falha_login(username, request: Request, agora):
+    login_failures[username].append(agora)
+    login_failures[_ip_do_cliente(request)].append(agora)
+    if len(login_failures) > 10000:  # many random names: drop the oldest entries
+        for chave in list(login_failures)[:5000]:
+            login_failures.pop(chave, None)
 
 
 def conferir_senha(db: Session, user: models.Usuario, senha: str):
@@ -157,19 +195,20 @@ def _login_ldap(db: Session, username: str, senha: str, request: Request):
 @router.post("/api/login")
 def login(request: Request, form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
     now = time.monotonic()
-    failures = [timestamp for timestamp in login_failures[form_data.username] if now - timestamp < LOGIN_WINDOW_SECONDS]
-    login_failures[form_data.username] = failures
-    if len(failures) >= LOGIN_MAX_FAILURES:
+    if _login_bloqueado(form_data.username, request, now):
         auditoria.registrar(db, form_data.username[:80], "login.bloqueado", request=request)
         raise HTTPException(status_code=429, detail="Muitas tentativas. Tente novamente em alguns minutos.")
     user = crud.get_usuario(db, form_data.username)
     if user and (user.origem or "local") != "ldap":
         senha_ok = verificar_senha(form_data.password, user.password_hash)
     else:
+        existia = user is not None
         user = _login_ldap(db, form_data.username, form_data.password, request)
         senha_ok = user is not None
+        if not senha_ok and not existia:
+            verificar_senha(form_data.password, _HASH_FICTICIO)
     if not senha_ok:
-        login_failures[form_data.username].append(now)
+        _registrar_falha_login(form_data.username, request, now)
         auditoria.registrar(db, form_data.username[:80], "login.falhou", request=request)
         raise HTTPException(status_code=400, detail="Usuário ou senha incorretos")
     if not user.ativo:
@@ -182,8 +221,7 @@ def login(request: Request, form_data: OAuth2PasswordRequestForm = Depends(), db
         return {"requer_2fa": True, "desafio": desafio}
     login_failures.pop(form_data.username, None)
     auditoria.registrar(db, user, "login.ok", request=request)
-    access_token = criar_token(data={"sub": user.username})
-    return {"access_token": access_token, "token_type": "bearer"}
+    return {"access_token": token_do_usuario(user), "token_type": "bearer"}
 
 
 class Login2faIn(BaseModel):
@@ -218,9 +256,7 @@ def login_2fa(dados: Login2faIn, request: Request, db: Session = Depends(get_db)
     if payload.get("fase") != "2fa":
         raise expirou
     now = time.monotonic()
-    failures = [momento for momento in login_failures[username] if now - momento < LOGIN_WINDOW_SECONDS]
-    login_failures[username] = failures
-    if len(failures) >= LOGIN_MAX_FAILURES:
+    if _login_bloqueado(username, request, now):
         auditoria.registrar(db, username[:80], "login.bloqueado", request=request)
         raise HTTPException(status_code=429, detail="Muitas tentativas. Tente novamente em alguns minutos.")
     user = crud.get_usuario(db, username)
@@ -228,12 +264,12 @@ def login_2fa(dados: Login2faIn, request: Request, db: Session = Depends(get_db)
         raise expirou
     metodo = _conferir_segundo_fator(db, user, dados.codigo)
     if not metodo:
-        login_failures[username].append(now)
+        _registrar_falha_login(username, request, now)
         auditoria.registrar(db, user, "login.2fa_falhou", request=request)
         raise HTTPException(status_code=400, detail="Código de verificação incorreto.")
     login_failures.pop(username, None)
     auditoria.registrar(db, user, "login.ok", "recovery code" if metodo == "recuperacao" else "2FA", request)
-    resposta = {"access_token": criar_token(data={"sub": user.username}), "token_type": "bearer"}
+    resposta = {"access_token": token_do_usuario(user), "token_type": "bearer"}
     if metodo == "recuperacao":
         resposta["recuperacao_restantes"] = totp.restantes(user.totp_recuperacao)
     return resposta
@@ -360,10 +396,14 @@ def atualizar_perfil_usuario(dados: PerfilUpdate, request: Request, db: Session 
         db, user.id, email=email, password_hash=nova_hash,
         receber_alertas=dados.receber_alertas, relatorio_diario=dados.relatorio_diario,
         relatorio_horario=dados.relatorio_horario, idioma=dados.idioma,
+        sessao_versao=(user.sessao_versao or 0) + 1 if nova_hash else None,
     )
+    resposta = usuario_publico(atualizado)
     if nova_hash:
         auditoria.registrar(db, user, "perfil.senha_alterada", request=request)
-    return usuario_publico(atualizado)
+        # Other logins (other browsers, a stolen token) end; this browser gets a new token.
+        resposta["access_token"] = token_do_usuario(atualizado)
+    return resposta
 
 
 @router.post("/api/me/relatorio/enviar")
@@ -445,7 +485,10 @@ def atualizar_usuario_rota(user_id: int, dados: UsuarioUpdate, request: Request,
     if dados.remover_2fa and alvo.totp_ativo:
         _limpar_2fa(db, alvo)
         mudancas.append("2FA removed")
-    atualizado = crud.atualizar_usuario(db, user_id, email=email, papel=dados.papel, ativo=dados.ativo, password_hash=nova_hash)
+    # Password reset, disabling or removing 2FA ends the user's open logins.
+    encerra_sessoes = bool(nova_hash) or (dados.ativo is False and alvo.ativo) or bool(dados.remover_2fa and "2FA removed" in mudancas)
+    atualizado = crud.atualizar_usuario(db, user_id, email=email, papel=dados.papel, ativo=dados.ativo, password_hash=nova_hash,
+                                        sessao_versao=(alvo.sessao_versao or 0) + 1 if encerra_sessoes else None)
     if mudancas:
         auditoria.registrar(db, admin, "usuario.alterado", f"{atualizado.username}: {', '.join(mudancas)}", request)
     return usuario_publico(atualizado)

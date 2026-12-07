@@ -122,7 +122,10 @@ def test_admin_remove_2fa_e_comando_de_recuperacao(cliente, sem_bloqueio):
         # Editors cannot remove someone's 2FA
         assert c.put(f"/api/usuarios/{u.id}", json={"remover_2fa": True}, headers=outro).status_code == 403
         assert c.put(f"/api/usuarios/{u.id}", json={"remover_2fa": True}).json()["totp_ativo"] is False
-        assert "access_token" in c.post("/api/login", data={"username": "dois-fatores", "password": "senha-forte-1"}).json()
+        # Removing 2FA ends the user's open sessions: the old token no longer works
+        assert c.get("/api/me", headers=outro).status_code == 401
+        novo = c.post("/api/login", data={"username": "dois-fatores", "password": "senha-forte-1"}).json()
+        outro = {"Authorization": f"Bearer {novo['access_token']}"}
 
         c.post("/api/me/2fa/iniciar", json={"senha": "senha-forte-1"}, headers=outro)
         c.post("/api/me/2fa/ativar", json={"codigo": _codigo_atual(db, "dois-fatores")}, headers=outro)

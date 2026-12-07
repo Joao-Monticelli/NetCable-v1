@@ -6,6 +6,8 @@ Formato de mapa (versão 2), estável e legível:
 Senhas SNMP nunca vão para o arquivo.
 
 Backup completo (.zip): netcable.db (cópia consistente), mapas/*.json, modelos.json e manifesto.json.
+The secret key (data/secret.key) is deliberately NOT in the .zip: with it, anyone holding the
+backup could decrypt the stored passwords. Keep a copy of it apart (see "restaurar" below).
 """
 
 import io
@@ -235,6 +237,11 @@ def criar_backup(db, db_path, diretorio, abrir_config, versao_app="dev"):
                 "app": "NetCable", "app_versao": versao_app, "criado_em": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
                 "mapas": len(projetos), "conteudo": ["netcable.db", "mapas/*.json", "modelos.json"],
                 "restaurar": "Mapas: importe este .zip pela tela de projetos. Tudo (usuários, histórico): pare o NetCable e substitua data/netcable.db pelo netcable.db deste arquivo.",
+                "restore": ("Maps only: import this .zip on the projects screen. Everything (users, history): stop NetCable and "
+                            "replace data/netcable.db with the netcable.db in this file. Also put back the data/secret.key of the "
+                            "same installation (it is not in this .zip, keep a copy apart): without it the SNMP/e-mail/alert "
+                            "passwords and the 2FA secrets in the database cannot be decrypted, and users with 2FA cannot log in."),
+                "secret_key_included": False,
             }, ensure_ascii=False, indent=2))
         os.replace(temporario, destino)
     finally:

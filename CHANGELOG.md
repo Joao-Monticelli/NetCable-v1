@@ -4,7 +4,7 @@ All notable changes to NetCable. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
-## [1.1.0] — 2026-11-27
+## [1.1.0] — 2026-12-07
 
 ### Added
 - **Incidents on the public status page**: post what is going on (title, impact, affected services, message) and follow-up updates
@@ -28,6 +28,16 @@ All notable changes to NetCable. Versions follow [semantic versioning](https://s
 - **Secret key rotation** command `python -m app.rotacao_chave`: re-encrypts every stored secret with a new key, keeping copies of the database and the old key.
 
 ### Security
+- **Changing a password ends the user's other sessions** (other browsers, a leaked token); so does an admin resetting the password,
+  disabling the account or removing its 2FA. The browser that changed its own password gets a new token and stays logged in.
+- **Logins last 24 hours** instead of 7 days (`SESSION_HOURS`).
+- **Login limit per IP address** as well as per user name: 20 failures from one address in 5 minutes (`LOGIN_MAX_FAILURES_IP`), so one
+  machine cannot try many user names. Unknown user names take as long to answer as real ones. Behind a reverse proxy, set `FORWARDED_ALLOW_IPS`.
+- **`/api/health` no longer shows internal details** to anyone: it answers only status, API and version. The full diagnostics
+  (database path, monitor, alert channels, security checks) moved to `/api/health/details`, for logged-in users.
+- Backups explain that `secret.key` is deliberately not in the `.zip` and must be kept apart (backup screen, `manifesto.json`, README).
+- `react-router` updated to 7.18.7 (two advisories that only affect server-side rendering, which NetCable does not use). `npm audit` reports no vulnerabilities.
+- README: new *Running in production* section (create the admin right away, HTTPS proxy, `secret.key`, pinned version, 2FA).
 - New backend dependency `ldap3` (directory login).
 - A development `backend/data/` folder (database, `secret.key`, backups) was committed to the repository by mistake and is no longer tracked. Docker installs are not affected (they create their own key in their data volume); anyone who ran NetCable straight from a repository checkout using that folder should rotate the key and change the stored passwords and tokens.
 - Login tokens are now signed with **PyJWT** instead of `python-jose`, which (with its `ecdsa` dependency) has known vulnerabilities and no fixed release. Existing sessions stay valid.

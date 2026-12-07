@@ -182,6 +182,8 @@ export const api = {
     });
     const data = await res.json();
     if (!res.ok) throw new Error(data.detail || t('Erro ao atualizar perfil.'));
+    // After a password change the backend ends the other sessions and sends this browser a new token.
+    if (data.access_token) localStorage.setItem('netcable_token', data.access_token);
     return data;
   },
 
@@ -346,7 +348,7 @@ export const api = {
   },
 
   async health() {
-    const res = await fetch(`${API_URL}/health`);
+    const res = await fetch(`${API_URL}/health/details`, { headers: getHeaders() });
     if (!res.ok) throw new Error(t('API indisponível (HTTP {status})', { status: res.status }));
     return res.json();
   },

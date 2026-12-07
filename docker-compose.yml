@@ -39,3 +39,7 @@ services:
       # Create/recover an admin from variables (instead of the first-access wizard):
       # - ADMIN_USER=admin
       # - ADMIN_PASSWORD=a_strong_password
+      # How long a login lasts, in hours (default 24).
+      # - SESSION_HOURS=24
+      # Behind a reverse proxy (HTTPS): the proxy's address, so the real client IP is used.
+      # - FORWARDED_ALLOW_IPS=172.16.0.0/12

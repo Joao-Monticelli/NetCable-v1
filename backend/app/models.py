@@ -29,6 +29,9 @@ class Usuario(Base):
     totp_recuperacao = Column(String, nullable=True)    # JSON list of SHA-256 hashes of recovery codes
     # "local" (password stored here) or "ldap" (password checked against the directory, see app/ldap_auth.py).
     origem = Column(String, default="local", nullable=False)
+    # Goes up when the password changes, the account is disabled or 2FA is removed by an admin:
+    # login tokens carry it ("sv") and older tokens stop working (see nucleo.get_current_user).
+    sessao_versao = Column(Integer, default=0, nullable=False)
     projetos = relationship("Projeto", back_populates="usuario")
 
 

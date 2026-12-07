@@ -66,9 +66,11 @@ docker compose up -d
 
 Acesse `http://IP-DO-SERVIDOR:8080`. No primeiro acesso o NetCable pede para **criar a conta de administrador** —
 não há senha padrão. A chave secreta é gerada automaticamente na pasta de dados.
+Enquanto essa conta não existe, quem abrir a página primeiro vira administrador: crie-a logo depois de subir o
+container (ou defina `ADMIN_USER` / `ADMIN_PASSWORD`). Veja [Rodando em produção](#rodando-em-produção).
 
 Imagens para **amd64** e **arm64** (Raspberry Pi 4/5). Para atualizar de forma controlada, fixe uma versão:
-`ghcr.io/joao-monticelli/netcable:1.0.0`.
+`ghcr.io/joao-monticelli/netcable:1.1.0`.
 
 **TrueNAS SCALE:** Apps → Discover Apps → Custom App → *Install via YAML* e cole o [`install/trueNAS.yml`](install/trueNAS.yml)
 (ajuste o caminho do pool). Passo a passo no [INSTALL.md](INSTALL.md).
@@ -77,6 +79,21 @@ Imagens para **amd64** e **arm64** (Raspberry Pi 4/5). Para atualizar de forma c
 
 Tudo é opcional. E-mail (SMTP), usuários, backup e idioma ficam na interface (menu ⚙️). As variáveis de
 ambiente estão na tabela do [README em inglês](README.md#configuration) e comentadas no `docker-compose.yml`.
+
+## Rodando em produção
+
+- **Crie a conta de administrador na hora** (ou defina `ADMIN_USER` / `ADMIN_PASSWORD`): até ela existir, a tela de primeiro acesso fica aberta para quem chegar na página.
+- **Use HTTPS.** O container serve HTTP puro; coloque um proxy reverso na frente (Caddy, Nginx Proxy Manager, Traefik)
+  e não exponha a porta 8080 para a internet. Defina `FORWARDED_ALLOW_IPS` com o endereço do proxy (ou `*` se só o proxy alcança o container);
+  senão todo login parece vir do proxy e o limite de tentativas por IP vale para todo mundo ao mesmo tempo.
+- **Guarde uma cópia do `data/secret.key`** separada dos backups (veja [Backup e restauração](#backup-e-restauração)).
+- **Fixe uma versão** (`ghcr.io/joao-monticelli/netcable:1.1.0`) e atualize quando quiser.
+- **Ative o 2FA** nas contas de administrador (Meu perfil).
+- O login dura `SESSION_HOURS` (24 h). Trocar a senha encerra as outras sessões do usuário; o mesmo vale quando o admin
+  redefine a senha, desativa a conta ou remove o 2FA dela.
+- `/api/health` responde só `status`, `api` e `version`; o diagnóstico completo (caminho do banco, monitor, canais de alerta)
+  fica em `/api/health/details`, para usuários logados (⚙️ → Diagnóstico).
+- Limite de login: 5 erros por usuário e `LOGIN_MAX_FAILURES_IP` (20) por IP em 5 minutos.
 
 ## Redes grandes: atalhos entre mapas
 
@@ -247,6 +264,10 @@ Se o banco também vazou, troque as senhas e tokens cadastrados no NetCable: tro
 - Cada `.zip` tem o `netcable.db` (tudo: usuários, histórico, configurações), um JSON por mapa e o catálogo de modelos.
 - **Recuperar mapas:** na tela de projetos clique em **Importar** e escolha o `.zip` (ou um `.json` de mapa). Importar sempre cria projetos novos; nada é sobrescrito.
 - **Recuperar tudo:** pare o container e troque `data/netcable.db` pelo que está dentro do `.zip`.
+  Coloque de volta também o `data/secret.key` da mesma instalação.
+- **O `secret.key` não vai no `.zip`** (senão quem tivesse um backup conseguiria abrir as senhas guardadas).
+  Guarde uma cópia dele num lugar seguro: um banco restaurado sem a chave perde as senhas de SNMP/e-mail/alertas, e
+  quem usa 2FA não consegue entrar (um admin pode remover o 2FA dessas pessoas).
 
 Antes de qualquer atualização do banco, uma cópia é salva automaticamente em `data/backups/`.
 
