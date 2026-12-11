@@ -46,6 +46,7 @@ def exportar_projeto(db, projeto, abrir_config, versao_app="dev"):
             "rack_id": eq.rack_id, "rack_u": eq.rack_u, "altura_u": eq.altura_u,
             "modelo": modelo.nome if modelo else None, "depende_de": eq.depende_de,
             "mapa_destino": nomes_projetos.get(eq.mapa_destino_id),
+            "observacoes": eq.observacoes,
         })
     conexoes = db.query(models.Conexao).filter(models.Conexao.projeto_id == projeto.id).all()
     return {
@@ -146,6 +147,7 @@ def _preencher_projeto(db, projeto, dados, novo_id, sufixo, ids_modelo, modelos_
             "modeloId": ids_modelo.get(eq.get("modelo")),
             "dependeDe": novo_id.get(eq.get("depende_de")) if eq.get("depende_de") else None,
             "mapaDestinoId": _projeto_por_nome(db, eq.get("mapa_destino")),
+            "observacoes": eq.get("observacoes") if isinstance(eq.get("observacoes"), str) else None,
         })
     erro = crud.validar_racks(equipamentos)
     if erro:

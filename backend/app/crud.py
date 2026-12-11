@@ -441,6 +441,7 @@ def salvar_mapa(db: Session, projeto_id: int, equipamentos: list, conexoes: list
             rack_id=eq.get('rackId'), rack_u=eq.get('rackU'), altura_u=eq.get('alturaU'),
             modelo_id=eq.get('modeloId'), depende_de=eq.get('dependeDe') or None,
             mapa_destino_id=eq.get('mapaDestinoId') or None,
+            observacoes=(eq.get('observacoes') or '').strip() or None,
         ))
 
     for conn in conexoes:

@@ -8,7 +8,7 @@ import time
 import re
 import json
 import secrets
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from typing import List, Optional
 from .. import models, crud, alerts
 from .. import backup, regras_alerta, monitor_http, auditoria
@@ -118,6 +118,7 @@ class EquipamentoCreate(BaseModel):
     modeloId: Optional[int] = None
     dependeDe: Optional[str] = None
     mapaDestinoId: Optional[int] = None
+    observacoes: Optional[str] = Field(default=None, max_length=5000)
 
 
 class ConexaoCreate(BaseModel):
@@ -184,6 +185,7 @@ class EquipamentoBase(BaseModel):
     modelo_id: Optional[int] = None
     depende_de: Optional[str] = None
     mapa_destino_id: Optional[int] = None
+    observacoes: Optional[str] = None
     resumo_mapa: Optional[dict] = None  # atalho: online/offline do mapa de destino
     inalcancavel_por: Optional[str] = None  # uplink offline que explica a queda
     manutencao_ate: Optional[str] = None
@@ -221,6 +223,7 @@ def _obter_dados_projeto(projeto_id: int, db: Session, projeto, publico: bool = 
     equipamentos = []
     for equipamento in projeto.equipamentos:
         item = {column: getattr(equipamento, column) for column in ('id', 'nome', 'ip', 'tipo', 'status', 'ping_time', 'pos_x', 'pos_y', 'width', 'height', 'monitor_mode', 'notificar', 'status_publico', 'rack_id', 'rack_u', 'altura_u', 'modelo_id', 'depende_de', 'mapa_destino_id')}
+        item['observacoes'] = None if publico else equipamento.observacoes
         item.update(extras["por_equipamento"].get(equipamento.id, {}))
         config = abrir_config(equipamento.monitor_config)
         item['monitor_config'] = {} if publico else {key: value for key, value in config.items() if key not in ('authPassword', 'privPassword')}

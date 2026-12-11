@@ -842,5 +842,8 @@ const en = {
   "Não foi possível carregar a configuração do diretório.": "Could not load the directory settings.",
   "Não foi possível salvar a configuração do diretório.": "Could not save the directory settings.",
   "Falha ao consultar o diretório.": "Failed to query the directory.",
+  "Observações": "Notes",
+  "Ex.: senha no cofre, contrato de garantia, quem contatar, cuidados ao reiniciar...": "E.g. password in the vault, warranty contract, who to contact, care when rebooting...",
+  "Só aparece aqui, ao editar o equipamento (nunca na página pública ou de status).": "Only shown here, when editing the device (never on the public or status page).",
 }
 export default en

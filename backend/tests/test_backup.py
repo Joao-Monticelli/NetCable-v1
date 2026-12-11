@@ -125,3 +125,28 @@ def test_agendador_faz_um_backup_por_dia(cliente, tmp_path):
     assert depois == antes + 1 and len(os.listdir(pasta)) == depois
     db.query(models.Configuracao).filter(models.Configuracao.chave == "sistema.fuso").delete()
     db.commit()
+
+
+def test_observacoes_salvas_exportadas_e_ocultas_no_link_publico(cliente):
+    c, db = cliente
+    pid = c.post("/api/projetos", params={"nome": "Notas"}).json()["id"]
+    nota = "Senha no cofre.\nGarantia até 2027."
+    equipamentos = [
+        {"id": "srv", "nome": "DL380", "ip": "10.0.0.9", "tipo": "Servidor", "status": "online", "posX": 0, "posY": 0, "width": 200, "height": 80, "observacoes": f"  {nota}  "},
+        {"id": "pc", "nome": "PC", "ip": "Sem IP", "tipo": "PC", "status": "visual", "posX": 0, "posY": 0, "width": 200, "height": 80, "monitorMode": "visual", "observacoes": "   "},
+    ]
+    assert c.post(f"/api/projetos/{pid}/salvar", json={"equipamentos": equipamentos, "conexoes": []}).status_code == 200
+    dados = {e["id"]: e for e in c.get(f"/api/projetos/{pid}/dados").json()["equipamentos"]}
+    assert dados["srv"]["observacoes"] == nota and dados["pc"]["observacoes"] is None
+
+    token = c.post(f"/api/projetos/{pid}/compartilhar").json()["token"]
+    publico = c.get(f"/api/public/mapas/{token}/dados").json()
+    assert all(e["observacoes"] is None for e in publico["equipamentos"]), "notas nunca vão para o link público"
+
+    arquivo = c.get(f"/api/projetos/{pid}/exportar").json()
+    r = c.post("/api/projetos/importar", files={"arquivo": ("mapa.json", json.dumps(arquivo).encode(), "application/json")})
+    novo = c.get(f"/api/projetos/{r.json()['importados'][0]['id']}/dados").json()
+    assert next(e for e in novo["equipamentos"] if e["nome"] == "DL380")["observacoes"] == nota
+
+    longa = [{**equipamentos[0], "observacoes": "x" * 5001}]
+    assert c.post(f"/api/projetos/{pid}/salvar", json={"equipamentos": longa, "conexoes": []}).status_code == 422

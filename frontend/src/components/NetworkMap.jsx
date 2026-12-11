@@ -16,7 +16,7 @@ import { ModelosContext } from './rack/ModelosContext'
 import {
   TRILHO, U_PX, alturaPadrao, uPelaPosicao, posicaoLivreMaisProxima, primeiraPosicaoLivre,
   noRack, noMontado, noLivre, normalizarRacks, rackNoPonto, posicaoADireita, handlesDoNo, ehPorta,
-  portasDoEquipamento, nomeDaPorta,
+  portasDoEquipamento, nomeDaPorta, deslocamentoAoReduzir,
 } from './rack/rackUtils'
 import { t, useI18n } from '../i18n'
 
@@ -480,7 +480,13 @@ function NetworkMapContent({ initialNodes = [], initialEdges = [], newEquipment 
       if (!alvo) return nds
       let novo = { ...alvo, data: { ...alvo.data, ...dados } }
       if (alvo.type === 'rack') {
-        novo = noRack({ ...novo, data: { ...novo.data, us: us || alvo.data.us } })
+        const usNovo = us || alvo.data.us
+        novo = noRack({ ...novo, data: { ...novo.data, us: usNovo } })
+        // Rack menor: desce os equipamentos montados para que continuem dentro dele.
+        const desloca = deslocamentoAoReduzir(nds, id, alvo.data.us, usNovo)
+        if (desloca) {
+          nds = nds.map(n => n.parentNode === id ? { ...n, data: { ...n.data, rackU: n.data.rackU - desloca } } : n)
+        }
       } else if (rackId) {
         const rack = nds.find(n => n.id === rackId)
         if (rack) novo = noMontado(novo, rack, rackU, alturaU)

@@ -81,6 +81,11 @@ def _m6(conexao):
     _adicionar(conexao, "usuarios", [("sessao_versao", "INTEGER NOT NULL DEFAULT 0")])
 
 
+def _m7(conexao):
+    """Free-text notes on each device."""
+    _adicionar(conexao, "equipamentos", [("observacoes", "TEXT")])
+
+
 MIGRACOES = [
     (1, "colunas de versões anteriores ao sistema de migrações", _m1),
     (2, "uplink dos equipamentos (alertas por dependência)", _m2),
@@ -88,6 +93,7 @@ MIGRACOES = [
     (4, "2FA, manutenção agendada e página de status", _m4),
     (5, "login pelo diretório (LDAP) e incidentes", _m5),
     (6, "versão da sessão (encerra logins ao trocar a senha)", _m6),
+    (7, "observações dos equipamentos", _m7),
 ]
 
 

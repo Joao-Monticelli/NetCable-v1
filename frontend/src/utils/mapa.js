@@ -28,6 +28,7 @@ export function equipamentosParaNodes(equipamentos) {
       modeloId: eq.modelo_id || null,
       dependeDe: eq.depende_de || null,
       mapaDestinoId: eq.mapa_destino_id || null,
+      observacoes: eq.observacoes || '',
       ...dadosDeAlerta(eq, nomePorId),
     },
     _rack: { id: eq.rack_id, u: eq.rack_u, altura: eq.altura_u },
@@ -102,5 +103,6 @@ export function nodeParaEquipamento(node) {
     modeloId: rack ? null : (node.data.modeloId || null),
     dependeDe: rack ? null : (node.data.dependeDe || null),
     mapaDestinoId: node.data.mapaDestinoId || null,
+    observacoes: (node.data.observacoes || '').trim() || null,
   }
 }

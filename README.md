@@ -23,7 +23,8 @@ It runs as **one Docker container** on anything: a mini PC, a VM, a NAS, a Raspb
 - 📡 **Network discovery** — scan a range (e.g. `192.168.1.0/24`), see who answered with hostname, open ports and a suggested type, and add them to the map in one click.
 - 🗺️ **Visual map** — drag & drop devices, draw cables, labels, search (`Ctrl+K`) and hover highlighting.
 - 🧭 **Shortcuts between maps** — build an overview map (HQ → branches → datacenter); each shortcut shows the live online/offline count of its map, turns red when something is down there and opens it on double-click.
-- 🗄️ **Realistic racks** — 4U to 48U racks; switches, servers, NAS, patch panels, UPS… snap to U positions.
+- 🗄️ **Realistic racks** — 4U to 48U racks; switches, servers, NAS, patch panels, UPS… snap to U positions. Shrink a rack and the mounted devices move with it.
+- 📝 **Device notes** — free-text notes per device, shown only when editing it (never on public pages).
 - 🧩 **Device model library** — register your real gear (e.g. “4× RJ45 + 2× SFP, 1U”) and its front panel is drawn with exactly those ports.
 - 🔌 **Port-to-port cables** — connect switch port 12 to firewall eth3; ports show as in use with tooltips.
 - 🧲 **Cables from LLDP/CDP** — ask your SNMPv3 switches who is plugged into each port and add the cables (port to port) in one click.

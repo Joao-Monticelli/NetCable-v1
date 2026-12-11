@@ -1,5 +1,5 @@
 from .relogio import utcnow
-from sqlalchemy import Column, Integer, String, Float, ForeignKey, DateTime, Boolean
+from sqlalchemy import Column, Integer, String, Float, ForeignKey, DateTime, Boolean, Text
 from sqlalchemy.orm import relationship
 from .database import Base
 
@@ -80,6 +80,8 @@ class Equipamento(Base):
     mapa_destino_id = Column(Integer, nullable=True)
     # Listed on the public status page of the map.
     status_publico = Column(Boolean, default=True, nullable=False)
+    # Free-text notes shown only when editing the device (never on the public pages).
+    observacoes = Column(Text, nullable=True)
     projeto = relationship("Projeto", back_populates="equipamentos")
 
 

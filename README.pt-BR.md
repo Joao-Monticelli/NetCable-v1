@@ -21,7 +21,8 @@ Roda em **um único container Docker** em qualquer lugar: mini PC, VM, NAS, Rasp
 - 📡 **Descoberta da rede** — varre uma faixa (ex.: `192.168.1.0/24`), mostra quem respondeu com nome, portas abertas e tipo sugerido, e adiciona ao mapa num clique.
 - 🗺️ **Mapa visual** — arrastar e soltar, cabos com rótulo, busca (`Ctrl+K`) e destaque ao passar o mouse.
 - 🧭 **Atalhos entre mapas** — monte um mapa geral (matriz → filiais → datacenter); cada atalho mostra ao vivo quantos equipamentos estão online/offline no mapa dele, fica vermelho quando algo cai lá e abre com duplo clique.
-- 🗄️ **Racks realistas** — de 4U a 48U; switches, servidores, NAS, patch panels, nobreaks… encaixando por U.
+- 🗄️ **Racks realistas** — de 4U a 48U; switches, servidores, NAS, patch panels, nobreaks… encaixando por U. Ao diminuir o rack, os equipamentos montados acompanham.
+- 📝 **Observações por equipamento** — anotações livres que só aparecem ao editar o equipamento (nunca nas páginas públicas).
 - 🧩 **Biblioteca de modelos** — cadastre seus equipamentos reais (ex.: “4 RJ45 + 2 SFP, 1U”) e a frente é desenhada com essas portas.
 - 🔌 **Cabos porta a porta** — porta 12 do switch → eth3 do firewall; portas em uso ficam marcadas.
 - 🧲 **Cabos pelo LLDP/CDP** — pergunta aos switches em SNMPv3 quem está ligado em cada porta e adiciona os cabos (porta a porta) num clique.

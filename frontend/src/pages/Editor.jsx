@@ -25,7 +25,7 @@ const tituloPagina = () => t('NetCable - Mapeador de Rede')
 const assinaturaMapa = (nodes, edges) => JSON.stringify([
   nodes.map(n => [n.id, Math.round(n.position.x), Math.round(n.position.y), n.style?.width, n.style?.height,
     n.data.label, n.data.ip, n.data.tipo, n.data.monitorMode, n.data.snmpConfig || null, n.data.notificar !== false, n.data.statusPublico !== false,
-    n.parentNode || null, n.data.rackU || null, n.data.alturaU || null, n.data.us || null]),
+    n.parentNode || null, n.data.rackU || null, n.data.alturaU || null, n.data.us || null, n.data.observacoes || null]),
   edges.map(e => [e.id, e.source, e.target, e.label || null, e.sourceHandle || null, e.targetHandle || null]),
 ])
 

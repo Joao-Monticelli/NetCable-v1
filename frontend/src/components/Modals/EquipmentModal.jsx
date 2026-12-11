@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
-import { X, Trash2, Save, Minimize, Bell, BellOff, Server, GitBranch, Wrench, Wand2, Gauge, ExternalLink, Globe, Lock, Eye } from 'lucide-react'
+import { X, Trash2, Save, Minimize, Bell, BellOff, Server, GitBranch, Wrench, Wand2, Gauge, ExternalLink, Globe, Lock, Eye, StickyNote } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { api } from '../../services/api'
-import { TIPOS, TAMANHOS_RACK, ALTURAS_EQUIP, alturaPadrao, cabe, primeiraPosicaoLivre, ocupados } from '../rack/rackUtils'
+import { TIPOS, TAMANHOS_RACK, ALTURAS_EQUIP, alturaPadrao, cabe, primeiraPosicaoLivre, ocupados, menorTamanhoRack } from '../rack/rackUtils'
 import { t, useI18n } from '../../i18n'
 
 const campo = { width: '100%', padding: '10px', marginTop: '5px', borderRadius: '6px', border: '1px solid #334155', backgroundColor: '#0f172a', color: 'white' }
@@ -38,7 +38,8 @@ function RackModal({ node, nodes, onClose, onUpdate, onDelete }) {
   const [nome, setNome] = useState(node.data.label || '')
   const [us, setUs] = useState(node.data.us || 12)
   const montados = nodes.filter(n => n.parentNode === node.id)
-  const topoOcupado = Math.max(0, ...montados.map(n => n.data.rackU + n.data.alturaU - 1))
+  // Os U vazios acima e abaixo dos equipamentos podem ser removidos (os equipamentos descem junto).
+  const menorTamanho = menorTamanhoRack(nodes, node.id)
   const livres = node.data.us - ocupados(nodes, node.id).size
 
   const excluir = () => {
@@ -54,7 +55,7 @@ function RackModal({ node, nodes, onClose, onUpdate, onDelete }) {
         <label style={rotulo}>{t('Tamanho')}</label>
         <select value={us} onChange={e => setUs(e.target.value)} style={campo}>
           {[...new Set([...TAMANHOS_RACK, node.data.us])].sort((a, b) => a - b).map(tam => (
-            <option key={tam} value={tam} disabled={tam < topoOcupado}>{tam}U{tam < topoOcupado ? ` ${t('(equipamentos não cabem)')}` : ''}</option>
+            <option key={tam} value={tam} disabled={tam < menorTamanho}>{tam}U{tam < menorTamanho ? ` ${t('(equipamentos não cabem)')}` : ''}</option>
           ))}
         </select>
       </div>
@@ -226,6 +227,7 @@ function EquipamentoModal({ node, nodes, modelos, onClose, onUpdate, onDelete, p
   const [snmpConfig, setSnmpConfig] = useState({ username: '', authProtocol: 'SHA', authPassword: '', privProtocol: 'AES', privPassword: '', port: 161, ...(node.data.monitorMode === 'snmpv3' ? node.data.snmpConfig || {} : {}) })
   const [httpConfig, setHttpConfig] = useState({ url: '', status: '', texto: '', verificarTls: true, diasCert: 14, ...(node.data.monitorMode === 'http' ? node.data.snmpConfig || {} : {}) })
   const [dependeDe, setDependeDe] = useState(node.data.dependeDe || '')
+  const [observacoes, setObservacoes] = useState(node.data.observacoes || '')
   const candidatosUplink = nodes.filter(n => n.type !== 'rack' && n.id !== node.id).sort((a, b) => String(a.data.label).localeCompare(String(b.data.label)))
 
   const racks = nodes.filter(n => n.type === 'rack')
@@ -267,6 +269,7 @@ function EquipamentoModal({ node, nodes, modelos, onClose, onUpdate, onDelete, p
     const ipFinal = semIp ? 'Sem IP' : ip.trim()
     const dados = {
       label: nome, ip: ipFinal, tipo, notificar, statusPublico, modeloId: modelo ? modelo.id : null, dependeDe: dependeDe || null,
+      observacoes: observacoes.trim(),
       monitorMode: semIp ? 'visual' : monitorMode,
       snmpConfig: semIp ? null : monitorMode === 'snmpv3' ? snmpConfig : monitorMode === 'http' ? configHttpLimpa(httpConfig) : null,
       rackId: rack ? rack.id : null, rackU: rack ? Number(rackU) : null, alturaU: rack ? Number(alturaU) : null,
@@ -391,6 +394,14 @@ function EquipamentoModal({ node, nodes, modelos, onClose, onUpdate, onDelete, p
           )}
         </div>
       )}
+
+      <div>
+        <label style={{ ...rotulo, display: 'flex', alignItems: 'center', gap: '6px' }}><StickyNote size={14} /> {t('Observações')}</label>
+        <textarea aria-label={t('Observações')} value={observacoes} maxLength={5000} rows={4} onChange={e => setObservacoes(e.target.value)}
+          placeholder={t('Ex.: senha no cofre, contrato de garantia, quem contatar, cuidados ao reiniciar...')}
+          style={{ ...campo, resize: 'vertical', fontFamily: 'inherit', lineHeight: 1.4 }} />
+        <span style={{ fontSize: '11px', color: '#64748b' }}>{t('Só aparece aqui, ao editar o equipamento (nunca na página pública ou de status).')}</span>
+      </div>
 
       {node.type === 'custom' && (
         <button onClick={restaurarTamanho} style={{ display: 'flex', alignItems: 'center', gap: '5px', padding: '8px 12px', backgroundColor: '#334155', color: 'white', border: 'none', borderRadius: '6px', cursor: 'pointer', fontSize: '12px', width: 'fit-content' }}>

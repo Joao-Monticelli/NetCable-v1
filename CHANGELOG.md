@@ -4,6 +4,15 @@ All notable changes to NetCable. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+### Added
+- **Device notes**: a free-text "Notes" field when editing a device (passwords location, warranty, who to call…). Shown only in
+  the edit window, saved with the map and in map exports; never sent to the public map link or the status page.
+
+### Fixed
+- **Shrinking a rack** was refused whenever devices sat at the top U positions, even with the bottom of the rack empty. Now any
+  size that fits the span of mounted devices is allowed: empty U at the bottom are removed first, and the devices move down with
+  the rack, keeping their distance from the top.
+
 ## [1.1.0] — 2026-12-07
 
 ### Added

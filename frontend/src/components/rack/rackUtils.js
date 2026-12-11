@@ -54,6 +54,21 @@ export function ocupados(nodes, rackId, ignorarId = null) {
   return set
 }
 
+// Menor tamanho que o rack pode ter sem tirar nenhum equipamento: a faixa entre o U
+// mais baixo e o mais alto ocupados (os U vazios acima e abaixo podem ser removidos).
+export function menorTamanhoRack(nodes, rackId) {
+  const usados = [...ocupados(nodes, rackId)]
+  return usados.length ? Math.max(...usados) - Math.min(...usados) + 1 : 1
+}
+
+// Ao reduzir o rack, quanto descer cada equipamento: primeiro some o espaço vazio de baixo
+// (os equipamentos continuam na mesma distância do topo); se não bastar, o de cima.
+export function deslocamentoAoReduzir(nodes, rackId, usAtual, usNovo) {
+  const usados = [...ocupados(nodes, rackId)]
+  if (!usados.length || usNovo >= usAtual) return 0
+  return Math.min(usAtual - usNovo, Math.min(...usados) - 1)
+}
+
 export function cabe(nodes, rack, rackU, alturaU, ignorarId = null) {
   if (!rack || rackU < 1 || rackU + alturaU - 1 > rack.data.us) return false
   const usados = ocupados(nodes, rack.id, ignorarId)
