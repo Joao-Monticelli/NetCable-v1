@@ -63,8 +63,9 @@ def test_api_descoberta(cliente, monkeypatch):
     monkeypatch.setattr(descoberta, "sonda_icmp", lambda ip: False)
     monkeypatch.setattr(descoberta, "nome_reverso", lambda ip: None)
     pid = c.post("/api/projetos", params={"nome": "Lab"}).json()["id"]
-    c.post(f"/api/projetos/{pid}/salvar", json={"equipamentos": [{"id": "a", "nome": "Web", "ip": "192.168.50.10", "tipo": "Servidor", "status": "online",
-                                                                    "posX": 0, "posY": 0, "width": 200, "height": 80}], "conexoes": []})
+    salvo = c.post(f"/api/projetos/{pid}/salvar", json={"equipamentos": [{"id": "a", "nome": "Web", "ip": "192.168.50.10", "tipo": "Servidor", "status": "online",
+                                                                            "posX": 0, "posY": 0, "width": 200, "height": 80}], "conexoes": []})
+    assert salvo.status_code == 200, salvo.text
     assert c.post("/api/descoberta", json={"faixa": "8.8.8.8"}).status_code == 400
     r = c.post("/api/descoberta", json={"faixa": "192.168.50.0/28"})
     assert r.status_code == 200, r.text
