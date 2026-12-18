@@ -81,7 +81,7 @@ docker run -d --name netcable -p 8080:8080 -v netcable-data:/app/data --restart 
 ```
 
 Images are published for **amd64** and **arm64** (Raspberry Pi 4/5). Pin a version with
-`ghcr.io/joao-monticelli/netcable:1.1.0` if you prefer controlled upgrades.
+`ghcr.io/joao-monticelli/netcable:1.2.0` if you prefer controlled upgrades.
 
 ### TrueNAS SCALE
 
@@ -125,7 +125,7 @@ Values set in the UI take precedence over the environment variables.
   and do not expose port 8080 to the internet. Set `FORWARDED_ALLOW_IPS` to the proxy's address (or `*` if only the proxy can reach the container),
   otherwise every login looks like it comes from the proxy and the per-IP login limit applies to everybody at once.
 - **Keep a copy of `data/secret.key`** apart from the backups (see [Backups & restore](#backups--restore)).
-- **Pin a version** (`ghcr.io/joao-monticelli/netcable:1.1.0`) and upgrade on purpose.
+- **Pin a version** (`ghcr.io/joao-monticelli/netcable:1.2.0`) and upgrade on purpose.
 - **Turn on 2FA** for admin accounts (My profile).
 - Sessions last `SESSION_HOURS` (24 h). Changing a password ends that user's other sessions; so does an admin resetting
   the password, disabling the account or removing its 2FA.

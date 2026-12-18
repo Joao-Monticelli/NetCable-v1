@@ -4,6 +4,8 @@ All notable changes to NetCable. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+## [1.2.0] — 2026-12-18
+
 ### Added
 - **Rack view**: a new view of the map (header → *Racks*) with one tab per rack, front and rear side by side, the cables drawn
   between the real ports (*Hanging* or *Tidy* through the side cable managers, coloured by link state or by fiber/copper),

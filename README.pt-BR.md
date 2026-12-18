@@ -73,7 +73,7 @@ Enquanto essa conta não existe, quem abrir a página primeiro vira administrado
 container (ou defina `ADMIN_USER` / `ADMIN_PASSWORD`). Veja [Rodando em produção](#rodando-em-produção).
 
 Imagens para **amd64** e **arm64** (Raspberry Pi 4/5). Para atualizar de forma controlada, fixe uma versão:
-`ghcr.io/joao-monticelli/netcable:1.1.0`.
+`ghcr.io/joao-monticelli/netcable:1.2.0`.
 
 **TrueNAS SCALE:** Apps → Discover Apps → Custom App → *Install via YAML* e cole o [`install/trueNAS.yml`](install/trueNAS.yml)
 (ajuste o caminho do pool). Passo a passo no [INSTALL.md](INSTALL.md).
@@ -90,7 +90,7 @@ ambiente estão na tabela do [README em inglês](README.md#configuration) e come
   e não exponha a porta 8080 para a internet. Defina `FORWARDED_ALLOW_IPS` com o endereço do proxy (ou `*` se só o proxy alcança o container);
   senão todo login parece vir do proxy e o limite de tentativas por IP vale para todo mundo ao mesmo tempo.
 - **Guarde uma cópia do `data/secret.key`** separada dos backups (veja [Backup e restauração](#backup-e-restauração)).
-- **Fixe uma versão** (`ghcr.io/joao-monticelli/netcable:1.1.0`) e atualize quando quiser.
+- **Fixe uma versão** (`ghcr.io/joao-monticelli/netcable:1.2.0`) e atualize quando quiser.
 - **Ative o 2FA** nas contas de administrador (Meu perfil).
 - O login dura `SESSION_HOURS` (24 h). Trocar a senha encerra as outras sessões do usuário; o mesmo vale quando o admin
   redefine a senha, desativa a conta ou remove o 2FA dela.
