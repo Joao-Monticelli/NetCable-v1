@@ -547,6 +547,7 @@ function NetworkMapContent({ initialNodes = [], initialEdges = [], newEquipment 
     onEditarNo: (n) => !readOnly && setSelectedNode(nodesRef.current.find(x => x.id === n.id) || n),
     onEditarCabo: (id) => { if (!readOnly) { const e = edges.find(x => x.id === id); if (e) setSelectedEdge(e) } },
     onMetricas: autenticado ? (n) => setMetricasNode(n) : null,
+    foco,
   }
 
   return (

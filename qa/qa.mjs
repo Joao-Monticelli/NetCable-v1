@@ -355,6 +355,10 @@ async function roteiros() {
     await ok(await existe(page, 'button:has-text("Salvar Alterações")'), 'inspetor abre a janela de edição')
     await page.reload(); await page.waitForTimeout(800)
     await ok(await existe(page, '[data-lado="frente"] .vr-montado'), 'vista escolhida é lembrada ao recarregar')
+    await page.keyboard.press('Control+k')
+    await page.keyboard.type('NAS')
+    await page.keyboard.press('Enter')
+    await ok(await existe(page, '.vr-insp-nome:has-text("NAS QA")', 3000), 'busca seleciona o equipamento na vista de rack')
     if (await page.locator('.seletor-vista button:has-text("3D")').count()) {
       await page.click('.seletor-vista button:has-text("3D")')
       await ok(await existe(page, '.v3d-tela canvas', 15000), 'sala 3D abre (WebGL)')

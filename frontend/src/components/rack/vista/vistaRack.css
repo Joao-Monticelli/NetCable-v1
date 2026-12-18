@@ -240,3 +240,5 @@
 }
 .seletor-vista button:hover { color: #f1f5f9; }
 .seletor-vista button.ativo { background: #334155; color: #fff; }
+/* Narrow screens (e.g. 1366 px laptops): the view buttons show only their icons */
+@media (max-width: 1450px) { .seletor-vista .sv-rotulo { display: none; } }

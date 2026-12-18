@@ -98,7 +98,7 @@ function Gabinete({ rack, titulo, lado, children }) {
 
 const posicaoTopo = (n, us) => (us - (n.data.rackU + n.data.alturaU - 1)) * U_PX
 
-export default function VistaRack({ nodes, edges, modelos, readOnly, projectId, monitor, onEditarNo, onEditarCabo, onMetricas, rackInicial }) {
+export default function VistaRack({ nodes, edges, modelos, readOnly, projectId, monitor, onEditarNo, onEditarCabo, onMetricas, rackInicial, foco }) {
   useI18n()
   const racks = useMemo(() => listarRacksOrdenados(nodes), [nodes])
   const [rackId, setRackId] = useState(rackInicial || null)
@@ -228,14 +228,19 @@ export default function VistaRack({ nodes, edges, modelos, readOnly, projectId, 
   // ---- selection and highlight -------------------------------------------------------
   const noSelecionado = selecao?.tipo === 'no' ? nodes.find(n => n.id === selecao.id) : null
   const caboSelecionado = selecao?.tipo === 'cabo' ? cabos.find(c => c.id === selecao.id) : null
-  const foco = hoverId || (noSelecionado?.id) || null
-  const caboLigado = (c) => caboSelecionado ? c.id === caboSelecionado.id : (!foco || c.a.node.id === foco || c.b.node.id === foco)
+  const destacado = hoverId || (noSelecionado?.id) || null
+  const caboLigado = (c) => caboSelecionado ? c.id === caboSelecionado.id : (!destacado || c.a.node.id === destacado || c.b.node.id === destacado)
   const selecionarNo = (id) => {
     const n = nodes.find(x => x.id === id)
     if (!n) return
     if (n.parentNode && n.parentNode !== rack?.id) setRackId(n.parentNode)
     setSelecao({ tipo: 'no', id })
   }
+  // Search in the header: open the device's rack and select it.
+  const abertoEm = useRef(Date.now())
+  useEffect(() => {
+    if (foco?.id && foco.n >= abertoEm.current) selecionarNo(foco.id)
+  }, [foco]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!rack) {
     return (
@@ -293,7 +298,7 @@ export default function VistaRack({ nodes, edges, modelos, readOnly, projectId, 
                         onClick={(e) => { e.stopPropagation(); setSelecao({ tipo: 'no', id: n.id }) }}>
                         <FrenteEstatica data={n.data} modelo={modelos.get(n.data.modeloId)} usos={usosDoEquipamento(n.id, cabos, modelos)}
                           largura={LARGURA_EQUIP} selecionado={noSelecionado?.id === n.id}
-                          className={foco && foco !== n.id && !cabosDoRack.some(c => caboLigado(c) && (c.a.node.id === n.id || c.b.node.id === n.id)) ? 'vr-apagado' : ''} />
+                          className={destacado && destacado !== n.id && !cabosDoRack.some(c => caboLigado(c) && (c.a.node.id === n.id || c.b.node.id === n.id)) ? 'vr-apagado' : ''} />
                       </div>
                     ))}
                   </Gabinete>

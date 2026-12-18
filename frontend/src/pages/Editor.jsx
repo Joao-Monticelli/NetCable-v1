@@ -350,8 +350,8 @@ export default function Editor() {
           </div>
 
           <div className="seletor-vista" role="group" aria-label={t('Vista')}>
-            <button className={vistaAtual === 'mapa' ? 'ativo' : ''} onClick={() => escolherVista('mapa')} title={t('Mapa da rede')}><Workflow size={15} /> {t('Mapa')}</button>
-            <button className={vistaAtual === 'racks' ? 'ativo' : ''} onClick={() => escolherVista('racks')} title={t('Racks: frente, traseira e cabos')}><Server size={15} /> {t('Racks')}</button>
+            <button className={vistaAtual === 'mapa' ? 'ativo' : ''} onClick={() => escolherVista('mapa')} title={t('Mapa da rede')}><Workflow size={15} /> <span className="sv-rotulo">{t('Mapa')}</span></button>
+            <button className={vistaAtual === 'racks' ? 'ativo' : ''} onClick={() => escolherVista('racks')} title={t('Racks: frente, traseira e cabos')}><Server size={15} /> <span className="sv-rotulo">{t('Racks')}</span></button>
             {com3D && <button className={vistaAtual === '3d' ? 'ativo' : ''} onClick={() => escolherVista('3d')} title={t('Sala em 3D')}><Box size={15} /> 3D</button>}
           </div>
 

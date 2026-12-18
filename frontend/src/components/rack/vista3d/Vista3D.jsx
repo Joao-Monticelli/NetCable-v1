@@ -12,7 +12,7 @@ import './vista3d.css'
 const CHAVE_PREFS = 'netcable_vista_3d_prefs'
 const lerPrefs = () => { try { return { sombras: true, cor: 'status', ...JSON.parse(localStorage.getItem(CHAVE_PREFS) || '{}') } } catch { return { sombras: true, cor: 'status' } } }
 
-export default function Vista3D({ nodes, edges, modelos, readOnly, onEditarNo, onEditarCabo, onMetricas }) {
+export default function Vista3D({ nodes, edges, modelos, readOnly, onEditarNo, onEditarCabo, onMetricas, foco }) {
   useI18n()
   const caixa = useRef(null)
   const sala = useRef(null)
@@ -23,9 +23,11 @@ export default function Vista3D({ nodes, edges, modelos, readOnly, onEditarNo, o
   const mudarPref = (k, v) => setPrefs(p => { const n = { ...p, [k]: v }; try { localStorage.setItem(CHAVE_PREFS, JSON.stringify(n)) } catch { /* private mode */ } return n })
   const temRacks = nodes.some(n => n.type === 'rack')
 
-  // Create the renderer once.
+  const construido = useRef(null)
+  // Create the renderer once (a new renderer starts empty: the room is built again).
   useEffect(() => {
     if (!caixa.current || !temRacks) return
+    construido.current = null
     try {
       sala.current = new Sala3D(caixa.current, {
         onSelecionar: (alvo) => setSelecao(alvo),
@@ -44,7 +46,6 @@ export default function Vista3D({ nodes, edges, modelos, readOnly, onEditarNo, o
 
   // Rebuild only when the layout changes; status changes just recolour.
   const estrutura = useMemo(() => assinaturaEstrutura(nodes, edges), [nodes, edges])
-  const construido = useRef(null)
   useEffect(() => {
     const s = sala.current
     if (!s) return
@@ -61,6 +62,13 @@ export default function Vista3D({ nodes, edges, modelos, readOnly, onEditarNo, o
   }, [nodes, edges, modelos, estrutura, prefs.cor]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { sala.current?.selecionar(selecao) }, [selecao])
+  // Search in the header: select the device and fly the camera to it.
+  const abertoEm = useRef(Date.now())
+  useEffect(() => {
+    if (!foco?.id || foco.n < abertoEm.current) return // a search made before this view was opened
+    setSelecao({ tipo: 'no', id: foco.id })
+    sala.current?.focar(foco.id)
+  }, [foco])
   useEffect(() => { sala.current?.definirSombras(prefs.sombras) }, [prefs.sombras])
 
   const cabos = useMemo(() => listarCabos(nodes, edges), [nodes, edges])

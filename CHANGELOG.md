@@ -4,6 +4,12 @@ All notable changes to NetCable. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+### Fixed
+- The header search (Ctrl+K) now works in the rack view (opens the device's rack and selects it) and in the 3D room (flies to
+  the device), not only on the map.
+- On narrow screens (e.g. 1366 px laptops) the Map / Racks / 3D buttons show only their icons, so the header fits.
+- The 3D room could stay empty after the component was mounted twice in a row (React development mode).
+
 ## [1.2.0] — 2026-12-18
 
 ### Added
