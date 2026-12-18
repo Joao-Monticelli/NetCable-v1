@@ -337,6 +337,34 @@ async function roteiros() {
     await ok(dados.conexoes.some(c => c.source_handle === 's:1' && c.target_handle === 's:2'), 'portas gravadas no servidor')
   })
 
+  await cenario('Vista de rack e sala 3D', async ({ page, ok }) => {
+    await restaurarMapa()
+    await entrar(page); await abrirEditor(page)
+    await page.click('.seletor-vista button:has-text("Racks")')
+    await ok(await existe(page, '[data-lado="frente"] .vr-montado'), 'vista de rack desenha a frente')
+    const frente = await page.locator('[data-lado="frente"] .vr-montado').count()
+    await ok(frente === 3, `3 equipamentos montados na frente (${frente})`)
+    await ok(await page.locator('[data-lado="traseira"] .vr-traseira').count() === frente, 'traseira com os mesmos equipamentos')
+    await ok(await existe(page, '.vr-externo:has-text("AP Solto")'), 'equipamento de fora do rack aparece ao lado, com o cabo')
+    await ok(await page.locator('.vr-cabo').count() === 1, 'cabo desenhado entre o switch e o equipamento de fora')
+    await page.locator('[data-lado="frente"] .vr-montado[data-dev="sw"]').click({ position: { x: 60, y: 8 } })
+    await ok(await existe(page, '.vr-insp-nome:has-text("Switch QA")'), 'clicar no equipamento abre o inspetor')
+    await page.click('.vr-grupo button:has-text("Organizados")')
+    await ok(await page.locator('.vr-cabo').count() === 1, 'cabos organizados continuam desenhados')
+    await page.click('.vr-insp-acoes button:has-text("Editar")')
+    await ok(await existe(page, 'button:has-text("Salvar Alterações")'), 'inspetor abre a janela de edição')
+    await page.reload(); await page.waitForTimeout(800)
+    await ok(await existe(page, '[data-lado="frente"] .vr-montado'), 'vista escolhida é lembrada ao recarregar')
+    if (await page.locator('.seletor-vista button:has-text("3D")').count()) {
+      await page.click('.seletor-vista button:has-text("3D")')
+      await ok(await existe(page, '.v3d-tela canvas', 15000), 'sala 3D abre (WebGL)')
+    } else {
+      await ok(true, 'sem WebGL: botão 3D escondido')
+    }
+    await page.click('.seletor-vista button:has-text("Mapa")')
+    await ok(await existe(page, '.react-flow__node[data-id="r1"]'), 'volta ao mapa')
+  })
+
   const publico = async ({ page, ctx, ok }) => {
     await restaurarMapa()
     await entrar(page); await abrirEditor(page)

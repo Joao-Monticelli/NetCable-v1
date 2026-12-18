@@ -16,7 +16,7 @@ The report is written to `qa/relatorios/<date-time>/relatorio.html` (with screen
 1. Starts an **isolated** instance: backend with a temporary database (port 8011), frontend (5184) and a fake SMTP server (2526).
    It never touches your database or the NetCable instance you are using.
 2. **Scenarios**: login and language, adding a device (including "Test" and response time), racks (mount, move,
-   save), models and per-port cables, view mode and public link (TV), users and roles, email,
+   save), models and per-port cables, rack view and 3D room, view mode and public link (TV), users and roles, email,
    history/latency/diagnostics and the unsaved-changes warning.
 3. **Free exploration** in English and Portuguese: clicks randomly through screens and modals looking for
    JavaScript exceptions, console errors, HTTP 5xx responses, untranslated text and broken modals.

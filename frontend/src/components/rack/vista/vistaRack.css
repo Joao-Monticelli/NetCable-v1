@@ -1,0 +1,242 @@
+/* ===================== Rack view (2D) ===================== */
+.vr {
+  height: 100%; display: flex; flex-direction: column; gap: 8px; padding: 8px;
+  background: #0b1120; color: #e2e8f0; box-sizing: border-box; min-height: 0;
+  font-size: 13px;
+}
+.vr-sem-rack { align-items: center; justify-content: center; color: #94a3b8; text-align: center; gap: 10px; }
+.vr-sem-rack b { color: #e2e8f0; font-size: 15px; }
+
+/* Top bar: rack tabs and view options */
+.vr-barra {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  background: #111a2e; border: 1px solid #1e293b; border-radius: 10px; padding: 6px 8px;
+}
+.vr-abas { display: flex; gap: 4px; flex-wrap: wrap; min-width: 0; }
+.vr-aba {
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 7px;
+  background: transparent; color: #94a3b8; border: 1px solid transparent; cursor: pointer; font-size: 13px;
+}
+.vr-aba:hover { color: #e2e8f0; background: #172033; }
+.vr-aba.ativa { color: #f1f5f9; background: #1e293b; border-color: #334155; font-weight: 600; }
+.vr-resumo { color: #64748b; font-size: 12px; margin-right: auto; white-space: nowrap; }
+.vr-grupo { display: inline-flex; background: #0b1120; border: 1px solid #1e293b; border-radius: 8px; padding: 2px; }
+.vr-grupo button {
+  display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: 6px; border: 0;
+  background: transparent; color: #94a3b8; cursor: pointer; font-size: 12px;
+}
+.vr-grupo button:hover { color: #e2e8f0; }
+.vr-grupo button.ativo { background: #1e293b; color: #f8fafc; box-shadow: inset 0 0 0 1px #334155; }
+
+.vr-corpo { flex: 1; display: flex; gap: 8px; min-height: 0; }
+
+/* Stage: the drawing, fitted to the space and scrollable when it gets too small */
+.vr-palco {
+  flex: 1; min-width: 0; overflow: auto; position: relative; display: flex; padding: 16px 20px 34px;
+  border: 1px solid #1e293b; border-radius: 10px;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(59,130,246,.07), transparent 60%),
+    repeating-linear-gradient(90deg, rgba(148,163,184,.025) 0 1px, transparent 1px 48px),
+    #0e1626;
+}
+.vr-cena { position: relative; transform-origin: 0 0; }
+.vr-rack-titulo {
+  display: flex; align-items: flex-end; justify-content: center; padding-bottom: 6px;
+  font-size: 11px; letter-spacing: 2px; color: #64748b; font-weight: 700;
+}
+.vr-gabinete { box-shadow: 0 0 0 3px #2b3546, 0 18px 40px rgba(0,0,0,.6); }
+.vr-montado { position: absolute; cursor: pointer; z-index: 1; }
+.vr-montado .rack-equip { cursor: pointer; transition: opacity .15s, filter .15s; }
+.vr-montado:hover .rack-equip { filter: brightness(1.15); }
+.rack-equip.vr-apagado { opacity: .38; }
+
+/* Rear of the devices */
+.vr-traseira { background: linear-gradient(180deg, #2c3442 0%, #222935 100%); }
+.vr-traseira.eq-passivo { background: linear-gradient(180deg, #353d4a, #2a313c); }
+.vr-tras-corpo { flex: 1; display: flex; align-items: center; gap: 8px; padding: 0 6px; min-width: 0; }
+.vr-tras-id { flex: 0 0 120px; display: flex; flex-direction: column; line-height: 1.15; min-width: 0; }
+.vr-tras-id b { font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vr-tras-id small { font-size: 8px; color: #94a3b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vr-tras-keystone {
+  flex: 1; height: 60%; border-radius: 1px;
+  background: repeating-linear-gradient(90deg, #f8fafc 0 3px, #cbd5e1 3px 4px, #111827 4px 9px);
+  opacity: .55;
+}
+.vr-tras-saidas { display: flex; gap: 4px; flex: 1; justify-content: center; }
+.vr-saida { width: 12px; height: 12px; border-radius: 2px; background: #0b0f17; border: 1px solid #64748b; position: relative; }
+.vr-saida::before, .vr-saida::after { content: ''; position: absolute; top: 3px; width: 2px; height: 4px; background: #475569; }
+.vr-saida::before { left: 2px; } .vr-saida::after { right: 2px; }
+.vr-tras-ventoinhas { display: flex; gap: 4px; flex: 1; justify-content: center; align-items: center; height: 100%; }
+.vr-ventoinha {
+  height: 80%; max-height: 40px; aspect-ratio: 1; border-radius: 50%; border: 1px solid #4b5563;
+  background: repeating-conic-gradient(#111827 0 20deg, #1f2937 20deg 60deg);
+}
+.vr-ventoinha.gira { animation: vr-gira 1.2s linear infinite; }
+@keyframes vr-gira { to { transform: rotate(360deg); } }
+.vr-fonte {
+  flex: 0 0 auto; height: 78%; max-height: 22px; width: 46px; display: flex; align-items: center; justify-content: flex-start;
+  gap: 4px; padding: 0 4px; background: #1a202c; border: 1px solid #4b5563; border-radius: 2px; position: relative;
+}
+.vr-fonte::after { content: ''; position: absolute; right: 4px; top: 50%; width: 4px; height: 4px; margin-top: -2px; border-radius: 50%; background: #334155; }
+.vr-fonte.on::after { background: #22c55e; box-shadow: 0 0 4px #22c55e; }
+.vr-tomada { width: 13px; height: 10px; border-radius: 2px; background: #0b0f17; border: 1px solid #94a3b8; display: block; }
+
+/* Devices connected from outside the rack */
+.vr-lado { position: absolute; display: flex; flex-direction: column; gap: 10px; }
+.vr-lado-titulo { font-size: 10px; letter-spacing: 1.5px; color: #64748b; font-weight: 700; margin-bottom: 2px; }
+.vr-externo {
+  position: relative; display: flex; align-items: center; gap: 8px; padding: 10px 18px 10px 12px; height: 54px; box-sizing: border-box;
+  background: linear-gradient(180deg, #1b2538, #151d2d); border: 1px solid #2b3a52; border-radius: 8px; cursor: pointer;
+}
+.vr-externo:hover { border-color: #475569; }
+.vr-externo.selecionado { border-color: #3b82f6; box-shadow: 0 0 0 1px #3b82f6; }
+.vr-externo-conector { position: absolute; right: -6px; top: 50%; width: 12px; height: 12px; margin-top: -6px; border-radius: 3px; background: #0b0f17; border: 2px solid #64748b; }
+.vr-externo-nome { font-weight: 600; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vr-externo-sub { color: #94a3b8; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vr-externo-ir { margin-left: auto; color: #64748b; flex: 0 0 auto; }
+.vr-lado-titulo { text-align: right; }
+
+/* Cables */
+.vr-cabos { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; z-index: 5; }
+.vr-cordao { fill: none; stroke: #0a0a0a; stroke-width: 2.6; opacity: .85; }
+.vr-cabo { cursor: pointer; transition: opacity .15s; }
+.vr-cabo.apagado { opacity: .1; }
+.vr-cabo-sombra { fill: none; stroke: rgba(0,0,0,.55); stroke-width: 5; stroke-linecap: round; transform: translate(1px, 2px); }
+.vr-cabo-linha { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.vr-cabo-alvo { fill: none; stroke: transparent; stroke-width: 8; pointer-events: stroke; }
+.vr-cabo:hover .vr-cabo-linha { stroke-width: 4; }
+.vr-cabo.selecionado .vr-cabo-linha { stroke-width: 4.2; filter: drop-shadow(0 0 4px rgba(255,255,255,.55)); }
+.vr-cabo.caido .vr-cabo-linha { stroke-dasharray: 7 4; animation: vr-caido 1s linear infinite; }
+@keyframes vr-caido { to { stroke-dashoffset: -22; } }
+.vr-plugue { stroke: rgba(0,0,0,.6); stroke-width: .8; }
+
+.vr-legenda {
+  position: absolute; left: 14px; bottom: 8px; display: flex; gap: 14px; font-size: 11px; color: #94a3b8;
+}
+.vr-legenda span { display: inline-flex; align-items: center; gap: 5px; }
+.vr-legenda i { width: 14px; height: 3px; border-radius: 2px; display: inline-block; }
+
+/* Right column: inventory and inspector */
+.vr-lateral { width: 320px; flex: 0 0 320px; display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+.vr-painel { background: #111a2e; border: 1px solid #1e293b; border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; min-height: 0; }
+.vr-painel:first-child { flex: 0 1 38%; }
+.vr-painel-inspetor { flex: 1; overflow: auto; }
+.vr-painel-titulo { display: flex; align-items: center; gap: 6px; font-size: 11px; letter-spacing: 1.2px; color: #94a3b8; font-weight: 700; margin-bottom: 8px; }
+.vr-subabas { display: flex; gap: 4px; border-bottom: 1px solid #1e293b; margin-bottom: 6px; }
+.vr-subabas button { background: transparent; border: 0; border-bottom: 2px solid transparent; color: #94a3b8; padding: 5px 8px; cursor: pointer; font-size: 12.5px; }
+.vr-subabas button.ativa { color: #f1f5f9; border-bottom-color: #3b82f6; }
+.vr-subabas small { margin-left: 4px; background: #1e293b; color: #cbd5e1; border-radius: 8px; padding: 0 6px; font-size: 10.5px; }
+.vr-inventario { overflow: auto; display: flex; flex-direction: column; gap: 2px; min-height: 0; }
+.vr-inventario-vazio { color: #64748b; padding: 10px 4px; font-size: 12px; }
+.vr-item {
+  display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; padding: 6px 8px; border-radius: 6px;
+  background: transparent; border: 0; color: #e2e8f0; cursor: pointer; font-size: 12.5px;
+}
+.vr-item:hover { background: #172033; }
+.vr-item.ativo { background: #1e3a5f; }
+.vr-item-nome { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vr-item small { color: #64748b; font-family: Consolas, monospace; font-size: 11px; }
+
+.vr-ponto { display: inline-block; border-radius: 50%; flex: 0 0 auto; background: #64748b; }
+.vr-ponto-online { background: #22c55e; box-shadow: 0 0 5px #22c55e; }
+.vr-ponto-offline { background: #ef4444; box-shadow: 0 0 5px #ef4444; animation: pisca-vermelho 1s infinite; width: 8px; height: 8px; }
+.vr-ponto-inalcancavel { background: #f59e0b; }
+.vr-amostra-cabo { width: 16px; height: 4px; border-radius: 2px; flex: 0 0 16px; }
+
+/* Inspector */
+.vr-insp { display: flex; flex-direction: column; gap: 10px; }
+.vr-insp-vazio { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 8px; color: #64748b; padding: 20px 10px; }
+.vr-insp-vazio b { color: #cbd5e1; }
+.vr-insp-cabecalho { display: flex; align-items: center; gap: 10px; }
+.vr-insp-nome { font-weight: 700; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vr-insp-sub { color: #94a3b8; font-size: 12px; }
+.vr-etiqueta { margin-left: auto; font-size: 10.5px; font-weight: 700; padding: 2px 8px; border-radius: 10px; white-space: nowrap; }
+.vr-etiqueta-online { color: #4ade80; background: rgba(34,197,94,.12); border: 1px solid rgba(34,197,94,.35); }
+.vr-etiqueta-offline { color: #f87171; background: rgba(239,68,68,.12); border: 1px solid rgba(239,68,68,.35); }
+.vr-etiqueta-inalcancavel { color: #fbbf24; background: rgba(245,158,11,.12); border: 1px solid rgba(245,158,11,.35); }
+.vr-etiqueta-visual { color: #94a3b8; background: rgba(100,116,139,.12); border: 1px solid rgba(100,116,139,.35); }
+.vr-insp-bloco { background: #0b1120; border: 1px solid #1e293b; border-radius: 8px; padding: 6px 10px; display: flex; flex-direction: column; gap: 4px; }
+.vr-insp-linha { display: flex; justify-content: space-between; gap: 10px; font-size: 12.5px; }
+.vr-insp-linha span { color: #94a3b8; display: inline-flex; align-items: center; gap: 4px; }
+.vr-insp-linha b { font-weight: 600; text-align: right; }
+.vr-insp-aviso { font-size: 12px; color: #93c5fd; display: flex; align-items: center; gap: 5px; }
+.vr-aviso-manutencao { color: #38bdf8; }
+.vr-aviso-inalcancavel { color: #fbbf24; }
+.vr-insp-acoes { display: flex; gap: 6px; }
+.vr-insp-acoes button {
+  display: inline-flex; align-items: center; gap: 5px; padding: 6px 10px; border-radius: 6px; border: 1px solid #334155;
+  background: #1e293b; color: #e2e8f0; cursor: pointer; font-size: 12px;
+}
+.vr-insp-acoes button:hover { background: #26344b; }
+.vr-insp-secao { display: flex; flex-direction: column; gap: 4px; }
+.vr-insp-titulo { font-size: 11px; color: #94a3b8; letter-spacing: 1px; font-weight: 700; text-transform: uppercase; display: flex; justify-content: space-between; }
+.vr-insp-titulo small { text-transform: none; letter-spacing: 0; font-weight: 400; color: #64748b; }
+.vr-insp-portas { display: flex; flex-direction: column; gap: 1px; max-height: 320px; overflow: auto; }
+.vr-insp-porta {
+  display: flex; align-items: center; gap: 7px; padding: 4px 6px; border-radius: 5px; border: 0; background: transparent;
+  color: #64748b; font-size: 12px; text-align: left; cursor: default; width: 100%;
+}
+.vr-insp-porta.em-uso { color: #e2e8f0; cursor: pointer; }
+.vr-insp-porta.em-uso:hover { background: #172033; }
+.vr-insp-porta-nome { flex: 0 0 72px; font-family: Consolas, monospace; font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vr-insp-porta-destino { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vr-insp-porta small { color: #4ade80; font-size: 10.5px; }
+.vr-link { width: 7px; height: 7px; border-radius: 50%; background: #334155; flex: 0 0 7px; }
+.vr-link.on { background: #22c55e; box-shadow: 0 0 4px #22c55e; }
+.vr-insp-ponta {
+  display: flex; align-items: center; gap: 8px; padding: 6px 4px; border: 0; background: transparent; color: #e2e8f0;
+  text-align: left; cursor: pointer; font-size: 12.5px; border-radius: 5px;
+}
+.vr-insp-ponta:hover { background: #172033; }
+
+/* Event log */
+.vr-log { background: #111a2e; border: 1px solid #1e293b; border-radius: 10px; flex: 0 0 auto; display: flex; flex-direction: column; }
+.vr-log.aberto { height: 190px; }
+.vr-log-barra { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-bottom: 1px solid #1e293b; }
+.vr-log:not(.aberto) .vr-log-barra { border-bottom: 0; }
+.vr-log-titulo { display: inline-flex; align-items: center; gap: 6px; background: transparent; border: 0; color: #e2e8f0; cursor: pointer; font-size: 13px; font-weight: 600; }
+.vr-log-filtros { display: flex; gap: 6px; }
+.vr-chip {
+  display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 12px; font-size: 11.5px; cursor: pointer;
+  background: transparent; color: #64748b; border: 1px solid #334155;
+}
+.vr-chip.ativo { color: #e2e8f0; background: #1e293b; }
+.vr-chip small { color: #64748b; }
+.vr-chip i, .vr-log-tipo i { width: 7px; height: 7px; border-radius: 50%; display: inline-block; background: #64748b; }
+.vr-chip-online i { background: #22c55e; }
+.vr-chip-offline i { background: #ef4444; }
+.vr-chip-inalcancavel i { background: #f59e0b; }
+.vr-chip-online.ativo { border-color: rgba(34,197,94,.5); }
+.vr-chip-offline.ativo { border-color: rgba(239,68,68,.5); }
+.vr-chip-inalcancavel.ativo { border-color: rgba(245,158,11,.5); }
+.vr-log-seguir { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; color: #94a3b8; font-size: 12px; cursor: pointer; }
+.vr-log-lista { flex: 1; overflow: auto; font-family: Consolas, 'Cascadia Mono', monospace; font-size: 12px; padding: 4px 0; }
+.vr-log-vazio { color: #64748b; padding: 10px 14px; font-family: 'Segoe UI', sans-serif; }
+.vr-log-linha { display: grid; grid-template-columns: 130px 80px 170px 1fr; gap: 10px; padding: 2px 14px; cursor: pointer; align-items: center; }
+.vr-log-linha:hover { background: #172033; }
+.vr-log-linha.ao-vivo { animation: vr-novo 2s ease-out; }
+@keyframes vr-novo { from { background: rgba(59,130,246,.25); } }
+.vr-log-hora { color: #64748b; }
+.vr-log-tipo { display: inline-flex; align-items: center; gap: 5px; color: #93c5fd; }
+.vr-log-tipo.vr-chip-offline { color: #fca5a5; }
+.vr-log-tipo.vr-chip-inalcancavel { color: #fcd34d; }
+.vr-log-no { color: #e2e8f0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vr-log-msg { color: #cbd5e1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+@media (max-width: 1100px) {
+  .vr-lateral { width: 270px; flex-basis: 270px; }
+  .vr-log-linha { grid-template-columns: 110px 70px 120px 1fr; }
+}
+@media (max-width: 820px) {
+  .vr-corpo { flex-direction: column; }
+  .vr-lateral { width: auto; flex: 0 0 auto; }
+}
+
+/* View switcher in the editor header */
+.seletor-vista { display: inline-flex; background: #0f172a; border: 1px solid #334155; border-radius: 8px; padding: 2px; }
+.seletor-vista button {
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 6px; border: 0;
+  background: transparent; color: #94a3b8; cursor: pointer; font-size: 13px;
+}
+.seletor-vista button:hover { color: #f1f5f9; }
+.seletor-vista button.ativo { background: #334155; color: #fff; }

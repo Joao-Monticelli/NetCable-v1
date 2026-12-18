@@ -1,0 +1,27 @@
+/* ===================== 3D room ===================== */
+.v3d { position: relative; height: 100%; overflow: hidden; background: #dfe3e8; }
+.v3d-tela { position: absolute; inset: 0; }
+.v3d-tela canvas { display: block; cursor: grab; }
+.v3d-tela canvas:active { cursor: grabbing; }
+.v3d-barra { position: absolute; top: 10px; left: 10px; display: flex; gap: 8px; flex-wrap: wrap; }
+.v3d-barra .vr-grupo { background: rgba(11,17,32,.88); border-color: #1e293b; box-shadow: 0 4px 14px rgba(0,0,0,.25); }
+.v3d-legenda {
+  position: absolute; left: 10px; bottom: 10px; display: flex; gap: 14px; align-items: center; flex-wrap: wrap;
+  background: rgba(11,17,32,.82); color: #cbd5e1; font-size: 11.5px; padding: 6px 12px; border-radius: 8px;
+}
+.v3d-legenda span { display: inline-flex; align-items: center; gap: 5px; }
+.v3d-legenda i { width: 14px; height: 3px; border-radius: 2px; display: inline-block; }
+.v3d-ajuda { color: #64748b; }
+.v3d-dica {
+  position: absolute; pointer-events: none; background: rgba(15,23,42,.92); color: #f1f5f9; font-size: 12px;
+  padding: 4px 8px; border-radius: 6px; white-space: nowrap; border: 1px solid #334155;
+}
+.v3d-inspetor {
+  position: absolute; top: 10px; right: 10px; max-height: calc(100% - 20px); width: 330px; overflow: auto; color: #e2e8f0;
+  background: rgba(17,26,46,.95); box-shadow: 0 10px 30px rgba(0,0,0,.35);
+}
+.v3d-fechar { background: transparent; border: 0; color: #94a3b8; cursor: pointer; display: flex; }
+.v3d-erro {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 30px; text-align: center;
+  background: #0b1120; color: #fca5a5;
+}

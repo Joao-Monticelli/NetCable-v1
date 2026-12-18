@@ -1,0 +1,173 @@
+// Front panel of a device drawn on a canvas (used as the texture of the 3D box).
+// Returns where each port was drawn (0..1 of the panel), so cables plug into the right spot.
+import { portasDoEquipamento } from '../rackUtils'
+import { classeStatus } from '../../../utils/mapa'
+
+export const PX_POR_U = 92
+export const LARGURA_TEXTURA = 1024
+
+const CORES_LED = { online: '#22c55e', offline: '#ef4444', inalcancavel: '#f59e0b', visual: '#475569' }
+
+// Panel colour by type: switches light grey, servers dark, patch panels black.
+export function corDoPainel(tipo) {
+  switch (tipo) {
+    case 'Switch Gerenciável': case 'Switch Não Gerenciável': return ['#aab2bd', '#8c95a1']
+    case 'Patch Panel': case 'Organizador de Cabos': return ['#1d2026', '#15171b']
+    case 'Nobreak': return ['#2a2d33', '#1d2025']
+    case 'Firewall': case 'Roteador': return ['#2b4a6f', '#203a59']
+    default: return ['#3a414c', '#2a3039']
+  }
+}
+
+function retArredondado(ctx, x, y, w, h, r) {
+  ctx.beginPath()
+  ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.quadraticCurveTo(x + w, y, x + w, y + r)
+  ctx.lineTo(x + w, y + h - r); ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h)
+  ctx.lineTo(x + r, y + h); ctx.quadraticCurveTo(x, y + h, x, y + h - r)
+  ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y); ctx.closePath()
+}
+
+export function desenharFrente(canvas, data, modelo, usos) {
+  const alturaU = data.alturaU || 1
+  const W = LARGURA_TEXTURA, H = PX_POR_U * alturaU
+  canvas.width = W; canvas.height = H
+  const ctx = canvas.getContext('2d')
+  const [c1, c2] = corDoPainel(data.tipo)
+  const g = ctx.createLinearGradient(0, 0, 0, H)
+  g.addColorStop(0, c1); g.addColorStop(1, c2)
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H)
+  // Ears with screws.
+  ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(0, 0, 34, H); ctx.fillRect(W - 34, 0, 34, H)
+  ctx.fillStyle = '#cbd5e1'
+  for (const x of [17, W - 17]) for (let i = 0; i < alturaU; i++) {
+    ctx.beginPath(); ctx.arc(x, PX_POR_U * i + PX_POR_U / 2, 6, 0, Math.PI * 2); ctx.fill()
+  }
+  ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.lineWidth = 2; ctx.strokeRect(1, 1, W - 2, H - 2)
+
+  const claro = data.tipo?.startsWith('Switch')
+  const texto = claro ? '#0f172a' : '#e5e7eb'
+  const textoSuave = claro ? '#334155' : '#94a3b8'
+  const status = classeStatus(data)
+  const online = status === 'online'
+
+  // Name tag.
+  const nomeX = 52
+  ctx.fillStyle = claro ? 'rgba(255,255,255,.55)' : 'rgba(0,0,0,.28)'
+  retArredondado(ctx, nomeX - 8, Math.min(14, H * 0.14), 250, Math.min(H - 28, 64), 6); ctx.fill()
+  ctx.fillStyle = texto; ctx.font = `700 ${alturaU > 1 ? 30 : 26}px "Segoe UI", Arial, sans-serif`
+  ctx.textBaseline = 'middle'
+  const meioNome = Math.min(14, H * 0.14) + Math.min(H - 28, 64) / 2
+  ctx.fillText(cortar(ctx, data.label || '', 232), nomeX, meioNome - 12)
+  ctx.font = '500 18px Consolas, monospace'; ctx.fillStyle = textoSuave
+  const sub = data.status === 'visual' ? (modelo?.nome || data.tipo || '') : (data.ip || '')
+  ctx.fillText(cortar(ctx, sub, 232), nomeX, meioNome + 14)
+
+  const area = { x: 330, w: W - 330 - 60 }
+  const portas = []
+  const info = portasDoEquipamento(data, modelo)
+  const temPortas = info.rj45 + info.sfp > 0
+
+  const desenharPortas = (x0, largura) => {
+    if (!temPortas) return x0
+    const linhas = info.linhas
+    const porLinha = Math.max(1, Math.ceil(info.rj45 / linhas))
+    const colunasSfp = info.sfp ? Math.ceil(info.sfp / Math.min(2, info.sfp)) : 0
+    const larguraSfp = colunasSfp * 34 + (colunasSfp ? 16 : 0)
+    const passo = Math.min(30, (largura - larguraSfp) / Math.max(1, porLinha + Math.floor(porLinha / 6) * 0.4))
+    const alturaPorta = Math.min(22, (H - 20) / linhas - 6)
+    const totalAltura = linhas * (alturaPorta + 6)
+    const y0 = (H - totalAltura) / 2
+    let x = x0
+    for (let i = 0; i < info.rj45; i++) {
+      const col = i % porLinha, lin = Math.floor(i / porLinha)
+      const px = x0 + col * passo + Math.floor(col / 6) * passo * 0.4
+      const py = y0 + lin * (alturaPorta + 6)
+      const id = `p:${i + 1}`
+      const emUso = usos.has(id)
+      ctx.fillStyle = '#05070a'; ctx.fillRect(px, py, passo - 5, alturaPorta)
+      ctx.strokeStyle = emUso ? '#60a5fa' : (claro ? '#475569' : '#6b7280'); ctx.lineWidth = 2; ctx.strokeRect(px, py, passo - 5, alturaPorta)
+      ctx.fillStyle = online && emUso ? '#22c55e' : '#1f2937'
+      ctx.fillRect(px + 2, py - 5, 6, 3)
+      portas.push({ id, u: (px + (passo - 5) / 2) / W, v: (py + alturaPorta / 2) / H })
+      x = Math.max(x, px + passo)
+    }
+    const xs = x + 16
+    for (let i = 0; i < info.sfp; i++) {
+      const linhasSfp = Math.min(2, info.sfp)
+      const col = Math.floor(i / linhasSfp), lin = i % linhasSfp
+      const px = xs + col * 34, py = H / 2 - (linhasSfp * 30) / 2 + lin * 30 + 3
+      const id = `s:${i + 1}`
+      ctx.fillStyle = '#05070a'; ctx.fillRect(px, py, 28, 22)
+      ctx.strokeStyle = usos.has(id) ? '#facc15' : '#9ca3af'; ctx.lineWidth = 2; ctx.strokeRect(px, py, 28, 22)
+      portas.push({ id, u: (px + 14) / W, v: (py + 11) / H })
+    }
+    return xs + colunasSfp * 34
+  }
+
+  switch (data.tipo) {
+    case 'Servidor': case 'Storage/NAS': {
+      const baias = data.tipo === 'Storage/NAS' ? 4 : (temPortas ? 2 : 4)
+      const linhas = Math.min(alturaU, 4)
+      const bw = Math.min(110, (area.w * (temPortas ? 0.45 : 0.9)) / baias)
+      const bh = (H - 16) / linhas - 4
+      for (let l = 0; l < linhas; l++) for (let b = 0; b < baias; b++) {
+        const x = area.x + b * (bw + 6), y = 8 + l * (bh + 4)
+        ctx.fillStyle = '#111827'; ctx.fillRect(x, y, bw, bh)
+        ctx.strokeStyle = '#4b5563'; ctx.strokeRect(x, y, bw, bh)
+        ctx.fillStyle = online ? '#3b82f6' : '#334155'; ctx.fillRect(x + bw - 12, y + bh / 2 - 3, 6, 6)
+      }
+      desenharPortas(area.x + baias * (bw + 6) + 20, area.w - baias * (bw + 6) - 20)
+      break
+    }
+    case 'Nobreak': {
+      ctx.fillStyle = online ? '#0c2a1b' : '#1f2937'; ctx.fillRect(area.x, H / 2 - 22, 260, 44)
+      ctx.fillStyle = online ? '#4ade80' : '#64748b'; ctx.font = '600 24px Consolas, monospace'
+      ctx.fillText(online ? 'ON-LINE 100%' : 'UPS', area.x + 14, H / 2)
+      desenharPortas(area.x + 300, area.w - 300)
+      break
+    }
+    case 'Organizador de Cabos': {
+      ctx.fillStyle = '#0b0d10'; ctx.fillRect(area.x - 280, H * 0.25, area.w + 280, H * 0.5)
+      ctx.strokeStyle = '#2a2f37'; ctx.lineWidth = 2
+      for (let x = area.x - 280; x < area.x + area.w; x += 6) { ctx.beginPath(); ctx.moveTo(x, H * 0.25); ctx.lineTo(x, H * 0.75); ctx.stroke() }
+      break
+    }
+    default: {
+      if (temPortas) desenharPortas(area.x, area.w)
+      else {
+        // Vent holes.
+        ctx.fillStyle = 'rgba(0,0,0,.55)'
+        for (let x = area.x; x < area.x + Math.min(area.w, 420); x += 12) for (let y = 14; y < H - 14; y += 12) { ctx.beginPath(); ctx.arc(x, y, 3, 0, Math.PI * 2); ctx.fill() }
+      }
+    }
+  }
+  // Status LED area (the lit LED itself is a small 3D object so it can blink).
+  ctx.fillStyle = '#0b0f17'; ctx.beginPath(); ctx.arc(W - 70, H / 2, 10, 0, Math.PI * 2); ctx.fill()
+  ctx.fillStyle = CORES_LED[status]; ctx.beginPath(); ctx.arc(W - 70, H / 2, 6, 0, Math.PI * 2); ctx.fill()
+  return { portas, led: { u: (W - 70) / W, v: 0.5 } }
+}
+
+function cortar(ctx, texto, largura) {
+  if (ctx.measureText(texto).width <= largura) return texto
+  let s = texto
+  while (s.length > 1 && ctx.measureText(s + '…').width > largura) s = s.slice(0, -1)
+  return s + '…'
+}
+
+// Text label on a transparent canvas (rack names, devices beside the racks).
+export function desenharRotulo(canvas, texto, { cor = '#0f172a', fundo = 'rgba(255,255,255,.92)', tamanho = 44, subtexto = '' } = {}) {
+  const ctx = canvas.getContext('2d')
+  ctx.font = `700 ${tamanho}px "Segoe UI", Arial, sans-serif`
+  const largura = Math.ceil(Math.max(ctx.measureText(texto).width, subtexto ? ctx.measureText(subtexto).width * 0.62 : 0)) + 40
+  const altura = Math.round(tamanho * (subtexto ? 2.1 : 1.5))
+  canvas.width = largura; canvas.height = altura
+  ctx.fillStyle = fundo; retArredondado(ctx, 0, 0, largura, altura, 12); ctx.fill()
+  ctx.fillStyle = cor; ctx.textBaseline = 'middle'
+  ctx.font = `700 ${tamanho}px "Segoe UI", Arial, sans-serif`
+  ctx.fillText(texto, 20, subtexto ? altura * 0.36 : altura / 2)
+  if (subtexto) {
+    ctx.font = `500 ${Math.round(tamanho * 0.6)}px "Segoe UI", Arial, sans-serif`; ctx.fillStyle = '#475569'
+    ctx.fillText(subtexto, 20, altura * 0.74)
+  }
+  return { largura, altura }
+}

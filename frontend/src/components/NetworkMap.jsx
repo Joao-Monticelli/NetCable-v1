@@ -1,4 +1,4 @@
-import { useCallback, useState, useEffect, memo, useRef, useMemo } from 'react'
+import { useCallback, useState, useEffect, memo, useRef, useMemo, lazy, Suspense } from 'react'
 import ReactFlow, {
   Controls, Background, applyNodeChanges, applyEdgeChanges, addEdge, MarkerType, Handle, Position, NodeResizer, reconnectEdge, SmoothStepEdge, useReactFlow, ReactFlowProvider
 } from 'reactflow'
@@ -19,6 +19,10 @@ import {
   portasDoEquipamento, nomeDaPorta, deslocamentoAoReduzir,
 } from './rack/rackUtils'
 import { t, useI18n } from '../i18n'
+import VistaRack from './rack/vista/VistaRack'
+
+// The 3D room brings three.js (~600 KB): downloaded only when someone opens it.
+const Vista3D = lazy(() => import('./rack/vista3d/Vista3D'))
 
 // Atalho para outro mapa: mostra o resumo ao vivo do mapa de destino (vermelho se algo caiu lá).
 function NoAtalho({ data, selected }) {
@@ -139,7 +143,7 @@ const calcularCorConexao = (sourceNode, targetNode) => {
 
 // readOnly: trava a edição e esconde os pontos de conexão (modo visualização / TV).
 // monitor: consulta o status mantido pelo backend (requer login e projectId). A página pública passa false.
-function NetworkMapContent({ initialNodes = [], initialEdges = [], newEquipment = null, onMapUpdate, onAlertaQueda, onStatusProjeto, onAbrirMapa, readOnly = false, monitor = true, projectId = null, modelos = [], modelosProntos = true, mostrarCabosPorta = true, foco = null }) {
+function NetworkMapContent({ initialNodes = [], initialEdges = [], newEquipment = null, onMapUpdate, onAlertaQueda, onStatusProjeto, onAbrirMapa, readOnly = false, monitor = true, projectId = null, modelos = [], modelosProntos = true, mostrarCabosPorta = true, foco = null, vista = 'mapa' }) {
   const mapaModelos = useMemo(() => new Map(modelos.map(m => [m.id, m])), [modelos])
   const alturaDoEquipamento = (data) => mapaModelos.get(data.modeloId)?.altura_u || alturaPadrao(data.tipo)
   const [nodes, setNodes] = useState(initialNodes)
@@ -393,12 +397,12 @@ function NetworkMapContent({ initialNodes = [], initialEdges = [], newEquipment 
 
   // Busca: centraliza o equipamento escolhido e faz ele piscar.
   useEffect(() => {
-    if (!foco?.id) return
+    if (!foco?.id || vista !== 'mapa') return
     fitView({ nodes: [{ id: foco.id }], duration: 600, maxZoom: 1.6, padding: 0.8 })
     setDestaqueId(foco.id)
     const fim = setTimeout(() => setDestaqueId(null), 2600)
     return () => clearTimeout(fim)
-  }, [foco, fitView])
+  }, [foco, fitView]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // O que é desenhado (sem alterar o mapa salvo):
   // - cabos entre portas podem ser ocultados pelo botão da barra superior;
@@ -537,9 +541,23 @@ function NetworkMapContent({ initialNodes = [], initialEdges = [], newEquipment 
   }
   const handleDeleteEdge = (id) => { if (!readOnly) { setEdges((eds) => eds.filter((edge) => edge.id !== id)); setSelectedEdge(null) } }
 
+  // Rack view and 3D room: other ways to see the same nodes/edges; editing uses the same windows.
+  const propsVista = {
+    nodes, edges, modelos: mapaModelos, readOnly, projectId, monitor: monitor && autenticado,
+    onEditarNo: (n) => !readOnly && setSelectedNode(nodesRef.current.find(x => x.id === n.id) || n),
+    onEditarCabo: (id) => { if (!readOnly) { const e = edges.find(x => x.id === id); if (e) setSelectedEdge(e) } },
+    onMetricas: autenticado ? (n) => setMetricasNode(n) : null,
+  }
+
   return (
     <ModelosContext.Provider value={mapaModelos}>
-      <ReactFlow
+      {vista === 'racks' && <VistaRack {...propsVista} />}
+      {vista === '3d' && (
+        <Suspense fallback={<div className="vr vr-sem-rack">{t('Carregando o 3D...')}</div>}>
+          <Vista3D {...propsVista} />
+        </Suspense>
+      )}
+      {vista === 'mapa' && <ReactFlow
         className={readOnly ? 'netmap-readonly' : ''}
         nodes={nodesExibidos} edges={edgesExibidas} nodeTypes={nodeTypes} edgeTypes={edgeTypes}
         onNodeMouseEnter={onNodeMouseEnter} onNodeMouseLeave={onNodeMouseLeave}
@@ -552,7 +570,7 @@ function NetworkMapContent({ initialNodes = [], initialEdges = [], newEquipment 
       >
         <Background />
         <Controls showInteractive={!readOnly} />
-      </ReactFlow>
+      </ReactFlow>}
 
       {metricasNode && <MetricasModal projectId={projectId} node={metricasNode} onClose={() => setMetricasNode(null)} />}
       {selectedNode && <EquipmentModal node={selectedNode} nodes={nodes} modelos={modelos} projectId={projectId} onCalcularUplinks={handleCalcularUplinks}

@@ -5,6 +5,14 @@ All notable changes to NetCable. Versions follow [semantic versioning](https://s
 ## [Unreleased]
 
 ### Added
+- **Rack view**: a new view of the map (header → *Racks*) with one tab per rack, front and rear side by side, the cables drawn
+  between the real ports (*Hanging* or *Tidy* through the side cable managers, coloured by link state or by fiber/copper),
+  the devices connected from outside the rack beside it, an inventory (devices, cables, outside), an inspector (state, IP,
+  SNMP metrics, every port and what is plugged into it, edit shortcuts) and an event log of status changes (history + live).
+- **3D room (optional)**: header → *3D* shows the racks in a room with the devices' real fronts, patch cords, cables between
+  racks and the devices from outside on a cart, with live status (down devices blink). Orbit, zoom, click for the inspector,
+  double-click to fly to a device, shadows on/off. It runs in the browser (WebGL); three.js is downloaded only when the view
+  is opened, it is hidden without WebGL and can be turned off per browser (⚙️ → *Turn off the 3D view*).
 - **Device notes**: a free-text "Notes" field when editing a device (passwords location, warranty, who to call…). Shown only in
   the edit window, saved with the map and in map exports; never sent to the public map link or the status page.
 

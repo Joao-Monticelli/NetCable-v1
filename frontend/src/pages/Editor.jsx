@@ -1,6 +1,8 @@
 import { useState, useCallback, useRef, useEffect } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, Save, Plus, Network, Settings, CheckCircle2, XCircle, MinusCircle, Loader2, Download, Upload, Share2, LogOut, UserCog, Bell, AlertTriangle, Activity, Eye, Pencil, RefreshCw, Link2Off, Boxes, Cable, Unplug, Radar, Gauge, Megaphone } from 'lucide-react'
+import { ArrowLeft, Save, Plus, Network, Settings, CheckCircle2, XCircle, MinusCircle, Loader2, Download, Upload, Share2, LogOut, UserCog, Bell, AlertTriangle, Activity, Eye, Pencil, RefreshCw, Link2Off, Boxes, Cable, Unplug, Radar, Gauge, Megaphone, Server, Box, Workflow } from 'lucide-react'
+import { suportaWebGL, preferencia3D, salvarPreferencia3D } from '../components/rack/vista/modeloRack'
+import '../components/rack/vista/vistaRack.css'
 import PaginaStatusModal from '../components/Modals/PaginaStatusModal'
 import IncidentesModal from '../components/Modals/IncidentesModal'
 import CabosLldpModal from '../components/Modals/CabosLldpModal'
@@ -64,6 +66,18 @@ export default function Editor() {
   const [paginaStatusAberta, setPaginaStatusAberta] = useState(false)
   const [incidentesAbertos, setIncidentesAbertos] = useState(false)
   const [cabosLldpAberto, setCabosLldpAberto] = useState(false)
+  // Map, rack view or 3D room (remembered per browser). 3D can be switched off in ⚙️ and
+  // is only offered when the browser has WebGL.
+  const [com3D, setCom3D] = useState(() => preferencia3D() && suportaWebGL())
+  const [vista, setVista] = useState(() => { try { return localStorage.getItem('netcable_vista') || 'mapa' } catch { return 'mapa' } })
+  const vistaAtual = vista === '3d' && !com3D ? 'racks' : vista
+  const escolherVista = (v) => { setVista(v); try { localStorage.setItem('netcable_vista', v) } catch { /* private mode */ } }
+  const alternar3D = () => {
+    if (!com3D && !suportaWebGL()) { toast.error(t('Este navegador não tem WebGL: a vista 3D não está disponível.')); return }
+    salvarPreferencia3D(!com3D)
+    setCom3D(!com3D)
+    toast.success(com3D ? t('Vista 3D desligada neste navegador.') : t('Vista 3D ligada neste navegador.'))
+  }
   const handleStatusProjeto = useCallback((s) => setManutencaoAte(s.manutencao_ate || null), [])
   // Papel "visualizador": o editor vira somente leitura (o backend também bloqueia).
   const somenteLeitura = currentUser?.papel === 'visualizador'
@@ -335,6 +349,12 @@ export default function Editor() {
             <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '13px' }}><MinusCircle size={16} color="#64748b" /> <span style={{ color: '#64748b', fontWeight: 'bold' }}>{stats.visual}</span></div>
           </div>
 
+          <div className="seletor-vista" role="group" aria-label={t('Vista')}>
+            <button className={vistaAtual === 'mapa' ? 'ativo' : ''} onClick={() => escolherVista('mapa')} title={t('Mapa da rede')}><Workflow size={15} /> {t('Mapa')}</button>
+            <button className={vistaAtual === 'racks' ? 'ativo' : ''} onClick={() => escolherVista('racks')} title={t('Racks: frente, traseira e cabos')}><Server size={15} /> {t('Racks')}</button>
+            {com3D && <button className={vistaAtual === '3d' ? 'ativo' : ''} onClick={() => escolherVista('3d')} title={t('Sala em 3D')}><Box size={15} /> 3D</button>}
+          </div>
+
           {somenteLeitura && (
             <span title={t('Seu usuário é Visualizador: peça a um administrador para mudar o papel se precisar editar.')} style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', color: '#94a3b8', padding: '6px 10px', border: '1px solid #334155', borderRadius: '6px' }}>
               <Eye size={15} /> {t('Somente visualização')}
@@ -387,6 +407,9 @@ export default function Editor() {
                 <button onClick={() => { setShowConfigMenu(false); setIsModelosModalOpen(true) }} style={{ display: 'flex', alignItems: 'center', gap: '8px', width: '100%', padding: '10px', backgroundColor: 'transparent', color: 'white', border: 'none', textAlign: 'left', cursor: 'pointer', borderRadius: '4px' }}>
                   <Boxes size={16} color="#a78bfa"/> {t('Modelos de equipamento')}
                 </button>
+                <button onClick={() => { setShowConfigMenu(false); alternar3D() }} style={{ display: 'flex', alignItems: 'center', gap: '8px', width: '100%', padding: '10px', backgroundColor: 'transparent', color: 'white', border: 'none', textAlign: 'left', cursor: 'pointer', borderRadius: '4px' }}>
+                  <Box size={16} color="#38bdf8"/> {com3D ? t('Desligar a vista 3D') : t('Ligar a vista 3D')}
+                </button>
                 <button onClick={() => { setShowConfigMenu(false); setIsHistoryModalOpen(true) }} style={{ display: 'flex', alignItems: 'center', gap: '8px', width: '100%', padding: '10px', backgroundColor: 'transparent', color: 'white', border: 'none', textAlign: 'left', cursor: 'pointer', borderRadius: '4px' }}>
                   <Activity size={16} color="#f59e0b"/> {t('Histórico')}
                 </button>
@@ -423,12 +446,12 @@ export default function Editor() {
         </div>
       </div>
 
-      <div style={{ flex: 1 }}>
+      <div style={{ flex: 1, minHeight: 0 }}>
         {paginaStatusAberta && <PaginaStatusModal projectId={projectId} podeEditar={!somenteLeitura} onClose={() => setPaginaStatusAberta(false)} onIncidentes={() => { setPaginaStatusAberta(false); setIncidentesAbertos(true) }} />}
         {incidentesAbertos && <IncidentesModal projectId={projectId} nodes={currentNodes.current} podeEditar={!somenteLeitura} onClose={() => setIncidentesAbertos(false)} />}
         {cabosLldpAberto && <CabosLldpModal projectId={projectId} nodes={currentNodes.current} edges={currentEdges.current} modelos={modelos} onAplicar={handleCabosLldp} onClose={() => setCabosLldpAberto(false)} />}
         {descobertaAberta && <DescobertaModal nodes={currentNodes.current} onClose={() => setDescobertaAberta(false)} onAdicionar={handleAdicionarDescobertos} />}
-        <NetworkMap initialNodes={mapNodes} initialEdges={mapEdges} newEquipment={newEquipment} onMapUpdate={handleMapUpdate} onAlertaQueda={handleAlertaQueda} onStatusProjeto={handleStatusProjeto} onAbrirMapa={abrirOutroMapa} readOnly={leitura} projectId={projectId} modelos={modelos} modelosProntos={modelosProntos} mostrarCabosPorta={mostrarCabos} foco={foco} />
+        <NetworkMap initialNodes={mapNodes} initialEdges={mapEdges} newEquipment={newEquipment} onMapUpdate={handleMapUpdate} onAlertaQueda={handleAlertaQueda} onStatusProjeto={handleStatusProjeto} onAbrirMapa={abrirOutroMapa} readOnly={leitura} projectId={projectId} modelos={modelos} modelosProntos={modelosProntos} mostrarCabosPorta={mostrarCabos} foco={foco} vista={vistaAtual} />
       </div>
 
       {isAddModalOpen && <AddEquipmentModal nodes={currentNodes.current} modelos={modelos} projetoAtual={projectId} onClose={() => setIsAddModalOpen(false)} onAdd={handleAddEquipment} onAddNeighbors={handleAddNeighbors} />}

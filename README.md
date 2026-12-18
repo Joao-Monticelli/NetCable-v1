@@ -24,6 +24,8 @@ It runs as **one Docker container** on anything: a mini PC, a VM, a NAS, a Raspb
 - 🗺️ **Visual map** — drag & drop devices, draw cables, labels, search (`Ctrl+K`) and hover highlighting.
 - 🧭 **Shortcuts between maps** — build an overview map (HQ → branches → datacenter); each shortcut shows the live online/offline count of its map, turns red when something is down there and opens it on double-click.
 - 🗄️ **Realistic racks** — 4U to 48U racks; switches, servers, NAS, patch panels, UPS… snap to U positions. Shrink a rack and the mounted devices move with it.
+- 🧰 **Rack view** — one rack at a time, front and rear side by side, patch cords drawn between the real ports (hanging or tidy), an inventory, an inspector with every port and an event log.
+- 🧊 **3D room (optional)** — the racks of a map in a 3D room with their devices, cables and live status; turn it off per browser.
 - 📝 **Device notes** — free-text notes per device, shown only when editing it (never on public pages).
 - 🧩 **Device model library** — register your real gear (e.g. “4× RJ45 + 2× SFP, 1U”) and its front panel is drawn with exactly those ports.
 - 🔌 **Port-to-port cables** — connect switch port 12 to firewall eth3; ports show as in use with tooltips.
@@ -129,6 +131,23 @@ Values set in the UI take precedence over the environment variables.
   the password, disabling the account or removing its 2FA.
 - `/api/health` only answers `status`, `api` and `version`; the full diagnostics (database path, monitor, alert channels)
   are at `/api/health/details` for logged-in users (⚙️ → Diagnostics).
+
+## Rack view and 3D room
+
+The editor header switches between three views of the same map: **Map**, **Racks** and **3D**.
+
+- **Racks**: tabs with the racks of the map; front and rear side by side (or only one of them); the cables drawn between the
+  real ports, *Hanging* or *Tidy* (through the side cable managers), coloured by link state or by kind (fiber/copper). Devices
+  plugged in from outside the rack (a PC, an access point, another rack) are listed beside it with their cables. Click a
+  device, a port or a cable to see it in the **inspector** (state, IP, SNMP metrics, every port and what is plugged into it)
+  and edit it. At the bottom, the **event log** shows the status changes of the history and the ones seen live.
+- **3D**: the racks in a row in a room, the devices with their real fronts, patch cords, cables between racks over the top
+  and the devices from outside the rack on a cart. Drag to orbit, wheel to zoom, right button to pan; click for the
+  inspector, double-click to fly to a device. Offline devices blink red.
+
+The 3D view runs in the **browser** (WebGL), not on the server: it adds nothing to the NetCable container. Three.js is only
+downloaded when someone opens the 3D view, it is hidden when the browser has no WebGL, and it can be turned off per browser in
+⚙️ → *Turn off the 3D view*. *Shadows* can be switched off for slower computers.
 
 ## Large networks: shortcuts between maps
 
@@ -364,6 +383,7 @@ Stack: React 18, Vite, React Flow · FastAPI, SQLAlchemy, SQLite · Docker, GitH
 | `backend/tests/` | pytest suite (plus an SNMPv3 simulator used in CI) |
 | `frontend/src/pages/` | Screens: login, projects, map editor, public shared view and public status page (loaded on demand) |
 | `frontend/src/components/` | Network map (React Flow), racks, charts, sidebar and all modals |
+| `frontend/src/components/rack/vista/`, `vista3d/` | Rack view (front/rear, cables, inspector, event log) and the optional 3D room (three.js, loaded on demand) |
 | `frontend/src/i18n/` | UI translations (English and Portuguese) |
 | `qa/` | End-to-end QA robot ([qa/README.md](qa/README.md)) |
 | `install/` | Ready-made compose file for TrueNAS SCALE |

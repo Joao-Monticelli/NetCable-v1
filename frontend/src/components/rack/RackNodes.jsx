@@ -56,7 +56,7 @@ function Porta({ id, nome, classe, linhaSuperior, online, uso, conectavel, pisca
   // Com SNMP, o LED mostra o link real da porta; sem SNMP, uma simulação discreta.
   const acesa = link ? (online && link[1]) : (online && (ligada || piscar))
   return (
-    <span className={`${classe} ${ligada ? 'em-uso' : ''} ${link && !link[1] ? 'sem-link' : ''}`} title={titulo}>
+    <span className={`${classe} ${ligada ? 'em-uso' : ''} ${link && !link[1] ? 'sem-link' : ''}`} title={titulo} data-porta={id}>
       <i className={acesa ? 'led-porta on' : 'led-porta'} />
       {/* O ponto existe sempre (os cabos precisam dele para serem desenhados, inclusive na TV);
           só não aceita novas conexões quando o mapa está em modo leitura. */}
@@ -208,6 +208,17 @@ export function FrentePreview({ data, modelo }) {
     <div className={`rack-equip ${classeStatusDe(data)}`} style={{ width: 380, height: (data.alturaU || 1) * U_PX }}>
       {/* Prévia fora do mapa: sem pontos de conexão (null) */}
       <Frente data={data} info={info} usos={new Map()} conectavel={null} />
+    </div>
+  )
+}
+
+// Front drawn outside React Flow (rack view): ports in use are marked, no connection points.
+export function FrenteEstatica({ data, modelo, usos, largura, selecionado, className = '' }) {
+  const info = portasDoEquipamento(data, modelo)
+  return (
+    <div className={`rack-equip ${classeStatusDe(data)} ${selecionado ? 'rack-equip-selecionado' : ''} ${className}`}
+      style={{ width: largura, height: (data.alturaU || 1) * U_PX }}>
+      <Frente data={{ ...data, modeloNome: modelo?.nome }} info={info} usos={usos || new Map()} conectavel={null} />
     </div>
   )
 }

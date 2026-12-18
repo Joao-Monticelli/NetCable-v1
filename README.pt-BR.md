@@ -22,6 +22,8 @@ Roda em **um único container Docker** em qualquer lugar: mini PC, VM, NAS, Rasp
 - 🗺️ **Mapa visual** — arrastar e soltar, cabos com rótulo, busca (`Ctrl+K`) e destaque ao passar o mouse.
 - 🧭 **Atalhos entre mapas** — monte um mapa geral (matriz → filiais → datacenter); cada atalho mostra ao vivo quantos equipamentos estão online/offline no mapa dele, fica vermelho quando algo cai lá e abre com duplo clique.
 - 🗄️ **Racks realistas** — de 4U a 48U; switches, servidores, NAS, patch panels, nobreaks… encaixando por U. Ao diminuir o rack, os equipamentos montados acompanham.
+- 🧰 **Vista de rack** — um rack por vez, frente e traseira lado a lado, os cabos desenhados entre as portas reais (pendurados ou organizados), inventário, inspetor com todas as portas e log de eventos.
+- 🧊 **Sala 3D (opcional)** — os racks do mapa numa sala em 3D, com equipamentos, cabos e status ao vivo; pode ser desligada por navegador.
 - 📝 **Observações por equipamento** — anotações livres que só aparecem ao editar o equipamento (nunca nas páginas públicas).
 - 🧩 **Biblioteca de modelos** — cadastre seus equipamentos reais (ex.: “4 RJ45 + 2 SFP, 1U”) e a frente é desenhada com essas portas.
 - 🔌 **Cabos porta a porta** — porta 12 do switch → eth3 do firewall; portas em uso ficam marcadas.
@@ -95,6 +97,23 @@ ambiente estão na tabela do [README em inglês](README.md#configuration) e come
 - `/api/health` responde só `status`, `api` e `version`; o diagnóstico completo (caminho do banco, monitor, canais de alerta)
   fica em `/api/health/details`, para usuários logados (⚙️ → Diagnóstico).
 - Limite de login: 5 erros por usuário e `LOGIN_MAX_FAILURES_IP` (20) por IP em 5 minutos.
+
+## Vista de rack e sala 3D
+
+O cabeçalho do editor alterna entre três vistas do mesmo mapa: **Mapa**, **Racks** e **3D**.
+
+- **Racks**: abas com os racks do mapa; frente e traseira lado a lado (ou só uma delas); os cabos desenhados entre as portas
+  reais, *Pendurados* ou *Organizados* (pelos organizadores laterais), com cor pelo estado do link ou pelo tipo (fibra/cobre).
+  Os equipamentos ligados de fora do rack (um PC, um access point, outro rack) aparecem ao lado, com seus cabos. Clique num
+  equipamento, numa porta ou num cabo para vê-lo no **inspetor** (estado, IP, métricas SNMP, todas as portas e o que está
+  ligado em cada uma) e editá-lo. Embaixo, o **log de eventos** mostra as mudanças de status do histórico e as vistas ao vivo.
+- **3D**: os racks enfileirados numa sala, os equipamentos com a frente real, os patch cords, os cabos entre racks por cima
+  e os equipamentos de fora do rack num carrinho. Arraste para girar, roda do mouse para zoom, botão direito para mover;
+  clique para o inspetor, duplo clique para ir até o equipamento. Equipamentos offline piscam em vermelho.
+
+A vista 3D roda no **navegador** (WebGL), não no servidor: não pesa nada no contêiner do NetCable. O three.js só é baixado
+quando alguém abre a vista 3D, ela some quando o navegador não tem WebGL e pode ser desligada por navegador em
+⚙️ → *Desligar a vista 3D*. As *Sombras* podem ser desligadas em computadores mais fracos.
 
 ## Redes grandes: atalhos entre mapas
 
