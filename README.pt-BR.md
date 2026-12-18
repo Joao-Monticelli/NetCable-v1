@@ -6,6 +6,7 @@
 
 [English](README.md) · **Português**
 <img width="1920" alt="NetCable" src="https://github.com/user-attachments/assets/91e328d3-c12c-4d81-887d-38ea06ef9e4c" />
+<img width="1920" alt="Vista de rack do NetCable: frente e traseira com patch cords, inventário e inspetor" src="docs/screenshots/rack-view.png" />
 <img width="1080" alt="Mapa do NetCable" src="https://github.com/user-attachments/assets/792717d9-2239-4b9a-9959-fdead1927bb7" />
 
 O NetCable é uma ferramenta open source e self-hosted para **desenhar a sua rede e ficar de olho nela**.
@@ -101,6 +102,8 @@ ambiente estão na tabela do [README em inglês](README.md#configuration) e come
 ## Vista de rack e sala 3D
 
 O cabeçalho do editor alterna entre três vistas do mesmo mapa: **Mapa**, **Racks** e **3D**.
+
+<img width="49%" alt="Sala 3D do NetCable com dois racks e um carrinho" src="docs/screenshots/3d-room.png" /> <img width="49%" alt="Close-up 3D de um rack com patch cords" src="docs/screenshots/3d-close-up.png" />
 
 - **Racks**: abas com os racks do mapa; frente e traseira lado a lado (ou só uma delas); os cabos desenhados entre as portas
   reais, *Pendurados* ou *Organizados* (pelos organizadores laterais), com cor pelo estado do link ou pelo tipo (fibra/cobre).

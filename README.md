@@ -9,6 +9,8 @@
 
 <img width="1920" alt="NetCable" src="https://github.com/user-attachments/assets/91e328d3-c12c-4d81-887d-38ea06ef9e4c" />
 
+<img width="1920" alt="NetCable rack view: front and rear with patch cords, inventory and inspector" src="docs/screenshots/rack-view.png" />
+
 NetCable is an open-source, self-hosted tool to **draw your network and keep an eye on it**.
 Drag devices onto a canvas, mount them in racks that look like the real thing, cable port to
 port, and NetCable pings everything in the background and tells you (email, Telegram, webhook)
@@ -135,6 +137,8 @@ Values set in the UI take precedence over the environment variables.
 ## Rack view and 3D room
 
 The editor header switches between three views of the same map: **Map**, **Racks** and **3D**.
+
+<img width="49%" alt="NetCable 3D room with two racks and a cart" src="docs/screenshots/3d-room.png" /> <img width="49%" alt="NetCable 3D close-up of a rack with patch cords" src="docs/screenshots/3d-close-up.png" />
 
 - **Racks**: tabs with the racks of the map; front and rear side by side (or only one of them); the cables drawn between the
   real ports, *Hanging* or *Tidy* (through the side cable managers), coloured by link state or by kind (fiber/copper). Devices
