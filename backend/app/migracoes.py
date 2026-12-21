@@ -86,6 +86,13 @@ def _m7(conexao):
     _adicionar(conexao, "equipamentos", [("observacoes", "TEXT")])
 
 
+def _m8(conexao):
+    """Front and rear photos of the device models (the photos table is created by create_all)."""
+    _adicionar(conexao, "modelos_equipamento", [
+        ("imagem_frente", "VARCHAR"), ("imagem_traseira", "VARCHAR"), ("area_portas", "VARCHAR"),
+    ])
+
+
 MIGRACOES = [
     (1, "colunas de versões anteriores ao sistema de migrações", _m1),
     (2, "uplink dos equipamentos (alertas por dependência)", _m2),
@@ -94,6 +101,7 @@ MIGRACOES = [
     (5, "login pelo diretório (LDAP) e incidentes", _m5),
     (6, "versão da sessão (encerra logins ao trocar a senha)", _m6),
     (7, "observações dos equipamentos", _m7),
+    (8, "fotos da frente e da traseira dos modelos", _m8),
 ]
 
 
@@ -123,24 +131,46 @@ def _copia_de_seguranca(db_path, versao_destino):
     return destino
 
 
-def aplicar(engine, db_path):
-    with engine.begin() as conexao:
-        atual = versao_atual(conexao)
+def aplicar(engine, db_path, metadata=None):
+    """Bring the database up to date. `metadata` (the app's models) creates the tables that do not
+    exist yet; it runs after the safety copy, so that copy is the database exactly as it was."""
+    with engine.connect() as conexao:
         tabelas = {r[0] for r in conexao.exec_driver_sql("SELECT name FROM sqlite_master WHERE type='table'")}
+        atual = 0
+        if "schema_versao" in tabelas:
+            atual = conexao.exec_driver_sql("SELECT MAX(versao) FROM schema_versao").fetchone()[0] or 0
         tem_dados = "usuarios" in tabelas and conexao.exec_driver_sql("SELECT COUNT(*) FROM usuarios").fetchone()[0] > 0
+    if atual > MIGRACOES[-1][0]:
+        # Going back to an older NetCable works (migrations only add tables and columns, which the
+        # older code ignores), but it is worth a line in the log.
+        logger.warning("The database is from a newer NetCable (schema %s; this version knows up to %s). "
+                       "It will work, but the features of the newer version are not available.", atual, MIGRACOES[-1][0])
     pendentes = [m for m in MIGRACOES if m[0] > atual]
+    faltam_tabelas = metadata is not None and bool(set(metadata.tables) - tabelas)
+    copia = None
+    if tem_dados and (pendentes or faltam_tabelas):
+        copia = _copia_de_seguranca(db_path, (pendentes or MIGRACOES)[-1][0])
+        logger.info("Cópia de segurança antes de migrar: %s", copia)
+    if metadata is not None:
+        metadata.create_all(bind=engine)
+    with engine.begin() as conexao:
+        versao_atual(conexao)  # creates schema_versao on a new database
     if not pendentes:
         return atual
-    if tem_dados:
-        copia = _copia_de_seguranca(db_path, pendentes[-1][0])
-        if copia:
-            logger.info("Cópia de segurança antes de migrar: %s", copia)
     for versao, descricao, funcao in pendentes:
-        with engine.begin() as conexao:
-            funcao(conexao)
-            conexao.exec_driver_sql(
-                "INSERT INTO schema_versao (versao, descricao, aplicada_em) VALUES (?, ?, ?)",
-                (versao, descricao, utcnow().isoformat()),
-            )
+        # Every migration checks what already exists before changing anything, so one that stops
+        # half-way (SQLite commits ALTER TABLE at once) simply finishes on the next start.
+        try:
+            with engine.begin() as conexao:
+                funcao(conexao)
+                conexao.exec_driver_sql(
+                    "INSERT INTO schema_versao (versao, descricao, aplicada_em) VALUES (?, ?, ?)",
+                    (versao, descricao, utcnow().isoformat()),
+                )
+        except Exception:
+            logger.exception("Database upgrade %s (%s) failed. Your data is untouched in %s; "
+                             "to go back, stop NetCable, put that file back as netcable.db and start the previous version.",
+                             versao, descricao, copia or db_path)
+            raise
         logger.info("Migração %s aplicada: %s", versao, descricao)
     return pendentes[-1][0]

@@ -1,5 +1,5 @@
 from .relogio import utcnow
-from sqlalchemy import Column, Integer, String, Float, ForeignKey, DateTime, Boolean, Text
+from sqlalchemy import Column, Integer, String, Float, ForeignKey, DateTime, Boolean, Text, LargeBinary
 from sqlalchemy.orm import relationship
 from .database import Base
 
@@ -147,6 +147,19 @@ class ModeloEquipamento(Base):
     portas_rj45 = Column(Integer, default=0, nullable=False)
     portas_sfp = Column(Integer, default=0, nullable=False)
     prefixo_porta = Column(String, default="", nullable=False)  # ex.: "eth" -> eth1, eth2...
+    # Photos of the real faceplates (SHA-256 of an ImagemModelo, see imagens_modelo) and where
+    # the ports are on the front photo ("x,y,w,h" in %), so the cables plug in at the right spot.
+    imagem_frente = Column(String, nullable=True)
+    imagem_traseira = Column(String, nullable=True)
+    area_portas = Column(String, nullable=True)
+
+
+class ImagemModelo(Base):
+    """A model photo, stored once and addressed by the SHA-256 of its bytes."""
+    __tablename__ = "imagens_modelo"
+    hash = Column(String, primary_key=True)
+    tipo = Column(String, nullable=False)  # image/png, image/jpeg, image/webp
+    dados = Column(LargeBinary, nullable=False)
 
 
 class Reconhecimento(Base):

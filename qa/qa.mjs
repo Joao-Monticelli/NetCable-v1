@@ -6,6 +6,7 @@
 // No AI involved: runs without spending tokens. Usage: `npm run qa` (or `npm run qa:quick`).
 import { chromium } from 'playwright-core'
 import { spawn, execSync } from 'node:child_process'
+import zlib from 'node:zlib'
 import fs from 'node:fs'
 import http from 'node:http'
 import os from 'node:os'
@@ -150,6 +151,23 @@ async function popularDados() {
 async function restaurarMapa() {
   await api('POST', `/projetos/${PID}/salvar`, MAPA, TOKEN)
   for (const m of await api('GET', '/modelos', null, TOKEN)) await api('DELETE', `/modelos/${m.id}`, null, TOKEN).catch(() => {})
+}
+
+// Small solid-colour PNG (for the model photo upload).
+function pngSimples(largura, altura, [r, g, b]) {
+  const tabela = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0 })
+  const crc = (buf) => { let c = 0xffffffff; for (const byte of buf) c = tabela[(c ^ byte) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0 }
+  const bloco = (tipo, dados) => {
+    const corpo = Buffer.concat([Buffer.from(tipo), dados])
+    const tam = Buffer.alloc(4); tam.writeUInt32BE(dados.length)
+    const soma = Buffer.alloc(4); soma.writeUInt32BE(crc(corpo))
+    return Buffer.concat([tam, corpo, soma])
+  }
+  const cab = Buffer.alloc(13)
+  cab.writeUInt32BE(largura, 0); cab.writeUInt32BE(altura, 4); cab[8] = 8; cab[9] = 2
+  const linha = Buffer.concat([Buffer.from([0]), Buffer.from(Array.from({ length: largura }, () => [r, g, b]).flat())])
+  const pixels = zlib.deflateSync(Buffer.concat(Array.from({ length: altura }, () => linha)))
+  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), bloco('IHDR', cab), bloco('IDAT', pixels), bloco('IEND', Buffer.alloc(0))])
 }
 
 // ----------------------------------------------------------------------------- resultados
@@ -367,6 +385,48 @@ async function roteiros() {
     }
     await page.click('.seletor-vista button:has-text("Mapa")')
     await ok(await existe(page, '.react-flow__node[data-id="r1"]'), 'volta ao mapa')
+  })
+
+  await cenario('Fotos dos modelos', async ({ page, ok }) => {
+    await restaurarMapa()
+    await entrar(page); await abrirEditor(page)
+    await page.locator('button:has(svg.lucide-settings)').click()
+    await page.click('text=Modelos de equipamento')
+    await page.click('button:has-text("Novo modelo")')
+    await page.fill('input[placeholder="Ex: Grandstream GWN7003"]', 'Switch com foto')
+    await page.selectOption('select[aria-label="Tipo do modelo"]', 'Switch Gerenciável')
+    await page.fill('input[aria-label="Portas RJ45"]', '8')
+    await page.fill('input[aria-label="Portas SFP"]', '2')
+    const entradas = page.locator('.fm input[type=file]')
+    await entradas.nth(0).setInputFiles({ name: 'frente.png', mimeType: 'image/png', buffer: pngSimples(320, 28, [40, 90, 160]) })
+    await entradas.nth(1).setInputFiles({ name: 'traseira.png', mimeType: 'image/png', buffer: pngSimples(320, 28, [60, 60, 60]) })
+    await ok(await existe(page, '.fm-area-foto'), 'foto da frente enviada abre o ajuste da área das portas')
+    const caixa = await page.locator('.fm-area-foto').boundingBox()
+    await page.mouse.move(caixa.x + caixa.width * 0.4, caixa.y + caixa.height * 0.2)
+    await page.mouse.down()
+    await page.mouse.move(caixa.x + caixa.width * 0.95, caixa.y + caixa.height * 0.8, { steps: 6 })
+    await page.mouse.up()
+    await ok(await page.locator('.rack-foto [data-porta]').count() === 10, 'prévia mostra as 10 portas sobre a foto')
+    await page.click('button:has-text("Salvar modelo")')
+    await ok(await existe(page, '.fm-lista-foto'), 'modelo salvo aparece com a miniatura da foto')
+    const modelo = (await api('GET', '/modelos', null, TOKEN)).find(m => m.nome === 'Switch com foto')
+    await ok(modelo?.imagem_frente?.startsWith('/api/fotos/') && modelo.area_portas?.[0] >= 35, 'API guarda a foto (endereço, não a imagem) e a área desenhada')
+    const foto = await fetch(`${API.replace(/\/api$/, '')}${modelo.imagem_frente}`)
+    await ok(foto.ok && /immutable/.test(foto.headers.get('cache-control') || ''), 'foto servida sem login e com cache permanente')
+
+    const mapa = structuredClone(MAPA)
+    mapa.equipamentos.find(e => e.id === 'sw').modeloId = modelo.id
+    await api('POST', `/projetos/${PID}/salvar`, mapa, TOKEN)
+    await abrirEditor(page)
+    await ok(await existe(page, '.react-flow__node[data-id="sw"] .rack-foto'), 'mapa mostra a foto no switch montado')
+    await page.click('.seletor-vista button:has-text("Racks")')
+    await ok(await existe(page, '[data-lado="frente"] .rack-foto') && await existe(page, '[data-lado="traseira"] .rack-foto'), 'vista de rack mostra frente e traseira com foto')
+    await ok(await page.locator('.vr-cabo').count() === 1, 'cabo continua desenhado com a foto')
+    await page.click('.vr-barra button:has-text("Fotos")')
+    await ok(await page.locator('.rack-foto').count() === 0, 'botão Fotos volta ao desenho')
+    await page.click('.vr-barra button:has-text("Fotos")')
+    await ok(await existe(page, '.rack-foto'), 'e liga as fotos de novo')
+    await page.click('.seletor-vista button:has-text("Mapa")')
   })
 
   const publico = async ({ page, ctx, ok }) => {

@@ -12,8 +12,7 @@ from .database import DB_PATH, SessionLocal, engine
 
 
 def redefinir(username):
-    models.Base.metadata.create_all(bind=engine)
-    migracoes.aplicar(engine, DB_PATH)  # database of an older version
+    migracoes.aplicar(engine, DB_PATH, models.Base.metadata)  # database of an older version
     db = SessionLocal()
     try:
         user = db.query(models.Usuario).filter(models.Usuario.username == username).first()

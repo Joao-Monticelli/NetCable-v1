@@ -8,10 +8,10 @@ import time
 import re
 import json
 import secrets
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from typing import List, Optional
 from .. import models, crud, alerts
-from .. import backup, regras_alerta, monitor_http, auditoria
+from .. import backup, regras_alerta, monitor_http, auditoria, imagens_modelo
 from fastapi import UploadFile, File
 from fastapi.responses import Response
 import csv
@@ -204,7 +204,20 @@ class ConexaoBase(BaseModel):
 class ModeloBase(BaseModel):
     id: int; nome: str; fabricante: Optional[str] = None; tipo: str
     altura_u: int; portas_rj45: int; portas_sfp: int; prefixo_porta: str = ""
+    imagem_frente: Optional[str] = None; imagem_traseira: Optional[str] = None
+    area_portas: Optional[List[float]] = None  # [x, y, w, h] in % of the front photo
     model_config = ConfigDict(from_attributes=True)
+
+    @field_validator("imagem_frente", "imagem_traseira", mode="before")
+    @classmethod
+    def _foto(cls, valor):
+        # The database keeps the hash; clients get the address of the photo.
+        return imagens_modelo.url(valor) if valor and not str(valor).startswith("/") else valor
+
+    @field_validator("area_portas", mode="before")
+    @classmethod
+    def _area(cls, valor):
+        return imagens_modelo.area_como_lista(valor) if isinstance(valor, str) else valor
 
 
 class ProjetoResponse(BaseModel):
@@ -251,9 +264,12 @@ class ModeloIn(BaseModel):
     portas_rj45: int = 0
     portas_sfp: int = 0
     prefixo_porta: str = ""
+    imagem_frente: Optional[str] = None
+    imagem_traseira: Optional[str] = None
+    area_portas: Optional[List[float]] = None
 
 
-def _validar_modelo(dados: ModeloIn):
+def _validar_modelo(dados: ModeloIn, db: Session):
     nome = dados.nome.strip()
     if not 2 <= len(nome) <= 60:
         raise HTTPException(status_code=400, detail="O nome do modelo precisa ter de 2 a 60 caracteres.")
@@ -268,7 +284,18 @@ def _validar_modelo(dados: ModeloIn):
         raise HTTPException(status_code=400, detail="Use de 0 a 8 portas SFP.")
     if len(dados.prefixo_porta) > 12:
         raise HTTPException(status_code=400, detail="Prefixo das portas muito longo (máx. 12).")
-    return {**dados.model_dump(), "nome": nome, "fabricante": (dados.fabricante or "").strip() or None, "prefixo_porta": dados.prefixo_porta.strip()}
+    try:
+        fotos = {
+            "area_portas": imagens_modelo.limpar_area(dados.area_portas),
+            "imagem_frente": imagens_modelo.guardar(db, dados.imagem_frente),
+            "imagem_traseira": imagens_modelo.guardar(db, dados.imagem_traseira),
+        }
+    except ValueError as erro:
+        imagens_modelo.remover_orfas(db)
+        raise HTTPException(status_code=400, detail=str(erro))
+    if not fotos["imagem_frente"]:
+        fotos["area_portas"] = None
+    return {**dados.model_dump(), **fotos, "nome": nome, "fabricante": (dados.fabricante or "").strip() or None, "prefixo_porta": dados.prefixo_porta.strip()}
 
 
 @router.get("/api/modelos", response_model=List[ModeloBase])
@@ -278,21 +305,22 @@ def listar_modelos(db: Session = Depends(get_db), user: models.Usuario = Depends
 
 @router.post("/api/modelos", response_model=ModeloBase)
 def criar_modelo(dados: ModeloIn, db: Session = Depends(get_db), user: models.Usuario = Depends(requer_editor)):
-    valores = _validar_modelo(dados)
-    if crud.get_modelo_por_nome(db, valores["nome"]):
+    if crud.get_modelo_por_nome(db, dados.nome.strip()):
         raise HTTPException(status_code=400, detail="Já existe um modelo com esse nome.")
-    return crud.salvar_modelo(db, valores)
+    modelo = crud.salvar_modelo(db, _validar_modelo(dados, db))
+    imagens_modelo.remover_orfas(db)
+    return modelo
 
 
 @router.put("/api/modelos/{modelo_id}", response_model=ModeloBase)
 def atualizar_modelo(modelo_id: int, dados: ModeloIn, db: Session = Depends(get_db), user: models.Usuario = Depends(requer_editor)):
-    valores = _validar_modelo(dados)
-    existente = crud.get_modelo_por_nome(db, valores["nome"])
+    existente = crud.get_modelo_por_nome(db, dados.nome.strip())
     if existente and existente.id != modelo_id:
         raise HTTPException(status_code=400, detail="Já existe um modelo com esse nome.")
-    modelo = crud.salvar_modelo(db, valores, modelo_id)
-    if not modelo:
+    if not crud.get_modelo(db, modelo_id):
         raise HTTPException(status_code=404, detail="Modelo não encontrado")
+    modelo = crud.salvar_modelo(db, _validar_modelo(dados, db), modelo_id)
+    imagens_modelo.remover_orfas(db)
     return modelo
 
 
@@ -303,7 +331,21 @@ def excluir_modelo(modelo_id: int, db: Session = Depends(get_db), user: models.U
         raise HTTPException(status_code=400, detail=f"Modelo em uso por {em_uso} equipamento(s). Troque o modelo deles antes de excluir.")
     if not crud.deletar_modelo(db, modelo_id):
         raise HTTPException(status_code=404, detail="Modelo não encontrado")
+    imagens_modelo.remover_orfas(db)
     return {"status": "sucesso"}
+
+
+@router.get("/api/fotos/{hash_}")
+def foto_do_modelo(hash_: str, db: Session = Depends(get_db)):
+    """A model photo. No login: the address is the SHA-256 of the image (see imagens_modelo)."""
+    imagem = imagens_modelo.obter(db, hash_)
+    if not imagem:
+        raise HTTPException(status_code=404, detail="Imagem não encontrada")
+    return Response(content=imagem.dados, media_type=imagem.tipo, headers={
+        "Cache-Control": "public, max-age=31536000, immutable",
+        "X-Content-Type-Options": "nosniff",
+        "Content-Security-Policy": "default-src 'none'",
+    })
 
 
 # --- LINK PÚBLICO (token aleatório, revogável) ---

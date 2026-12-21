@@ -917,5 +917,22 @@ const en = {
   "Cobre": "Copper",
   "Sem porta": "No port",
   "Equipamentos": "Devices",
+  // --- Model photos
+  "Tem foto": "Has a photo",
+  "Não foi possível ler esta imagem. Use PNG, JPEG ou WebP.": "Could not read this image. Use PNG, JPEG or WebP.",
+  "Escolha um arquivo de imagem (PNG, JPEG ou WebP).": "Choose an image file (PNG, JPEG or WebP).",
+  "A imagem continua grande demais mesmo reduzida.": "The image is still too large even after shrinking it.",
+  "Arraste ou cole (Ctrl+V) uma imagem": "Drop or paste (Ctrl+V) an image",
+  "Trocar": "Replace",
+  "Escolher imagem": "Choose image",
+  "Remover imagem": "Remove image",
+  "Onde ficam as portas na foto": "Where the ports are on the photo",
+  "Área das portas": "Ports area",
+  "Arraste sobre a foto para marcar o bloco de portas. Os cabos da vista de rack se ligam nas portas desenhadas dentro dele.": "Drag over the photo to mark the block of ports. The rack view's cables plug into the ports laid out inside it.",
+  "Voltar ao padrão": "Reset to default",
+  "Fotos do equipamento": "Device photos",
+  "opcional · PNG, JPEG ou WebP": "optional · PNG, JPEG or WebP",
+  "Fotos": "Photos",
+  "Mostrar as fotos dos modelos no lugar do desenho": "Show the models' photos instead of the drawing",
 }
 export default en

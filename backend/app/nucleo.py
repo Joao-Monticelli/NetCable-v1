@@ -19,11 +19,9 @@ from .segredos import CHAVE_DEV
 
 
 
-models.Base.metadata.create_all(bind=engine)
-
-
-# Atualiza bancos de versões anteriores (com cópia de segurança antes de migrar).
-migracoes.aplicar(engine, DB_PATH)
+# Creates the tables of a new database, or brings one from an older version up to date
+# (a copy of it is saved first, see migracoes).
+migracoes.aplicar(engine, DB_PATH, models.Base.metadata)
 
 
 def _versao():

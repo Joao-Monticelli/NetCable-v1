@@ -28,6 +28,7 @@ def cliente(tmp_path):
         crud.deletar_projeto(db, p.id)
     for m in crud.listar_modelos(db):
         crud.deletar_modelo(db, m.id)
+    db.query(models.ImagemModelo).delete()
     db.query(models.Configuracao).filter(models.Configuracao.chave.like("backup.%") | models.Configuracao.chave.like("alertas.%")).delete(synchronize_session=False)
     db.query(models.Manutencao).delete()
     db.delete(db.get(models.Usuario, user.id))

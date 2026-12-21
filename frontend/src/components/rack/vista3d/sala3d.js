@@ -4,6 +4,7 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { desenharFrente, desenharRotulo } from './frente3d'
+import { fotoDoModelo, imagemCarregada } from '../fotoModelo'
 import { classeStatus } from '../../../utils/mapa'
 import { listarRacksOrdenados, equipamentosDoRack, listarCabos, usosDoEquipamento, corDoCabo } from '../vista/modeloRack'
 
@@ -133,8 +134,10 @@ export class Sala3D {
   }
 
   // ---- building the room from the map ------------------------------------------------
-  construir(nodes, edges, modelos, modoCor) {
+  // fotos: use the models' photos (only those already loaded, see Vista3D).
+  construir(nodes, edges, modelos, modoCor, fotos = true) {
     this.modelos = modelos
+    this.fotos = fotos
     this.modoCor = modoCor
     this.limpar(this.dinamicos)
     this.equipamentos.clear(); this.cabos.clear(); this.ventoinhas = []
@@ -241,13 +244,22 @@ export class Sala3D {
     const prof = PROFUNDIDADE_TIPO[d.tipo] || 0.35
     const canvas = document.createElement('canvas')
     const modelo = this.modelos.get(d.modeloId)
-    const desenho = desenharFrente(canvas, d, modelo, usosDoEquipamento(n.id, cabos, this.modelos))
+    const fotoFrente = this.fotoCarregada(modelo, 'frente')
+    const fotoTraseira = this.fotoCarregada(modelo, 'traseira')
+    const desenho = desenharFrente(canvas, d, modelo, usosDoEquipamento(n.id, cabos, this.modelos), fotoFrente)
     const textura = new THREE.CanvasTexture(canvas)
     textura.colorSpace = THREE.SRGBColorSpace
     textura.anisotropy = this.renderer.capabilities.getMaxAnisotropy()
     const lateral = d.tipo?.startsWith('Switch') ? m.metalClaro : (d.tipo === 'Patch Panel' || d.tipo === 'Organizador de Cabos' ? m.preto : m.metalEscuro)
     const frente = new THREE.MeshStandardMaterial({ map: textura, roughness: 0.55, metalness: 0.25 })
     const fundo = new THREE.MeshStandardMaterial({ color: 0x1b1e23, roughness: 0.7 })
+    if (fotoTraseira) {
+      const tex = new THREE.Texture(fotoTraseira.img)
+      tex.colorSpace = THREE.SRGBColorSpace
+      tex.anisotropy = this.renderer.capabilities.getMaxAnisotropy()
+      tex.needsUpdate = true
+      fundo.map = tex; fundo.color.setHex(0xffffff); fundo.roughness = 0.6; fundo.metalness = 0.2
+    }
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(LARGURA_19, h, prof), [lateral, lateral, lateral, lateral, frente, fundo])
     const y = BASE + (d.rackU - 1) * U + alturaU * U / 2
     mesh.position.set(xRack, y, Z_FRENTE - prof / 2 + 0.004)
@@ -261,7 +273,7 @@ export class Sala3D {
     this.dinamicos.add(led)
 
     // Fans at the back of active equipment.
-    if (['Servidor', 'Storage/NAS', 'Switch Gerenciável', 'Firewall'].includes(d.tipo)) {
+    if (!fotoTraseira && ['Servidor', 'Storage/NAS', 'Switch Gerenciável', 'Firewall'].includes(d.tipo)) {
       const helice = new THREE.Mesh(new THREE.CircleGeometry(Math.min(0.018, h / 2.4), 5), new THREE.MeshStandardMaterial({ color: 0x0f1115, side: THREE.DoubleSide }))
       helice.position.set(xRack + 0.12, y, Z_FRENTE - prof - 0.002)
       helice.rotation.y = Math.PI
@@ -271,7 +283,13 @@ export class Sala3D {
 
     const portas = new Map(desenho.portas.map(p => [p.id, new THREE.Vector3(
       xRack - LARGURA_19 / 2 + p.u * LARGURA_19, y + h / 2 - p.v * h, Z_FRENTE + 0.01)]))
-    this.equipamentos.set(n.id, { mesh, led, canvas, textura, node: n, modelo, portas, y, h, xRack, assinatura: assinaturaVisual(d) })
+    this.equipamentos.set(n.id, { mesh, led, canvas, textura, node: n, modelo, fotoFrente, portas, y, h, xRack, assinatura: assinaturaVisual(d) })
+  }
+
+  fotoCarregada(modelo, lado) {
+    const foto = fotoDoModelo(modelo, lado, this.fotos)
+    const img = foto && imagemCarregada(foto.imagem)
+    return img ? { img, area: foto.area } : null
   }
 
   criarCarrinho(nos, x, m) {
@@ -406,7 +424,7 @@ export class Sala3D {
       eq.led.material.color.setHex(COR_LED[classeStatus(n.data)])
       const assinatura = assinaturaVisual(n.data)
       if (!eq.solto && assinatura !== eq.assinatura) {
-        desenharFrente(eq.canvas, n.data, eq.modelo, usosDoEquipamento(id, cabos, this.modelos))
+        desenharFrente(eq.canvas, n.data, eq.modelo, usosDoEquipamento(id, cabos, this.modelos), eq.fotoFrente)
         eq.textura.needsUpdate = true
       }
       eq.assinatura = assinatura

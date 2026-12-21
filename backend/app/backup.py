@@ -19,12 +19,13 @@ import uuid
 import zipfile
 from datetime import datetime, timezone
 
-from . import crud, models
+from . import crud, models, imagens_modelo
 
 FORMATO = "netcable-mapa"
 VERSAO = 2
 PADRAO_ARQUIVO = re.compile(r"^netcable-backup-\d{8}-\d{6}\.zip$")
-CAMPOS_MODELO = ("nome", "fabricante", "tipo", "altura_u", "portas_rj45", "portas_sfp", "prefixo_porta")
+CAMPOS_MODELO = ("nome", "fabricante", "tipo", "altura_u", "portas_rj45", "portas_sfp", "prefixo_porta",
+                 "imagem_frente", "imagem_traseira", "area_portas")
 SNMP_SEM_SENHA = ("username", "authProtocol", "privProtocol", "port")
 
 
@@ -37,7 +38,7 @@ def exportar_projeto(db, projeto, abrir_config, versao_app="dev"):
     for eq in projeto.equipamentos:
         modelo = modelos_por_id.get(eq.modelo_id)
         if modelo:
-            usados[modelo.nome] = {c: getattr(modelo, c) for c in CAMPOS_MODELO}
+            usados[modelo.nome] = modelo_para_arquivo(db, modelo)
         snmp = {k: v for k, v in abrir_config(eq.monitor_config).items() if k in SNMP_SEM_SENHA} if eq.monitor_mode == "snmpv3" else None
         equipamentos.append({
             "id": eq.id, "nome": eq.nome, "ip": eq.ip, "tipo": eq.tipo,
@@ -106,6 +107,29 @@ def _nome_livre(db, nome):
     return f"{nome} ({n})"
 
 
+def modelo_para_arquivo(db, modelo):
+    """Model as written to map files and backups: the photos go along as data URLs."""
+    dados = {c: getattr(modelo, c) for c in CAMPOS_MODELO}
+    for campo in ("imagem_frente", "imagem_traseira"):
+        dados[campo] = imagens_modelo.data_url(db, dados[campo])
+    return dados
+
+
+def _modelo_importado(db, m):
+    """Model fields from a map file. A broken photo is dropped rather than failing the import."""
+    valores = {c: m.get(c) for c in CAMPOS_MODELO if c in m}
+    for campo, limpar in (("imagem_frente", lambda v: imagens_modelo.guardar(db, v)),
+                          ("imagem_traseira", lambda v: imagens_modelo.guardar(db, v)),
+                          ("area_portas", imagens_modelo.limpar_area)):
+        try:
+            valores[campo] = limpar(valores.get(campo))
+        except ValueError:
+            valores[campo] = None
+    if not valores.get("imagem_frente"):
+        valores["area_portas"] = None
+    return valores
+
+
 def importar_mapa(db, dados, user_id, proteger_config):
     """Cria um projeto NOVO a partir do arquivo (não sobrescreve nada).
     IDs são trocados por novos, então o mesmo arquivo pode ser importado várias vezes."""
@@ -115,7 +139,7 @@ def importar_mapa(db, dados, user_id, proteger_config):
     for m in dados.get("modelos", []):
         existente = crud.get_modelo_por_nome(db, m["nome"])
         if not existente:
-            existente = crud.salvar_modelo(db, {c: m.get(c) for c in CAMPOS_MODELO if c in m})
+            existente = crud.salvar_modelo(db, _modelo_importado(db, m))
             modelos_criados += 1
         ids_modelo[m["nome"]] = existente.id
 
@@ -234,7 +258,7 @@ def criar_backup(db, db_path, diretorio, abrir_config, versao_app="dev"):
             for p in projetos:
                 z.writestr(f"mapas/{p.id:04d}-{_nome_arquivo(p.nome)}.json",
                            json.dumps(exportar_projeto(db, p, abrir_config, versao_app), ensure_ascii=False, indent=2))
-            z.writestr("modelos.json", json.dumps([{c: getattr(m, c) for c in CAMPOS_MODELO} for m in crud.listar_modelos(db)], ensure_ascii=False, indent=2))
+            z.writestr("modelos.json", json.dumps([modelo_para_arquivo(db, m) for m in crud.listar_modelos(db)], ensure_ascii=False, indent=2))
             z.writestr("manifesto.json", json.dumps({
                 "app": "NetCable", "app_versao": versao_app, "criado_em": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
                 "mapas": len(projetos), "conteudo": ["netcable.db", "mapas/*.json", "modelos.json"],

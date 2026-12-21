@@ -2,8 +2,9 @@
 // real ports, the devices connected from outside the rack beside it, an inventory, an
 // inspector and the event log. It is a view of the same map: editing opens the usual windows.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Server, Cable, Boxes, ArrowRightLeft, Plug, Waves, Rows3, Palette } from 'lucide-react'
+import { Server, Cable, Boxes, ArrowRightLeft, Plug, Waves, Rows3, Palette, Image } from 'lucide-react'
 import { FrenteEstatica } from '../RackNodes'
+import { fotoDoModelo, useFotosLigadas, definirFotosLigadas } from '../fotoModelo'
 import { U_PX, TRILHO, RACK_LARGURA, LARGURA_EQUIP, alturaRackPx, ocupados, TIPOS_PASSIVOS } from '../rackUtils'
 import { classeStatus } from '../../../utils/mapa'
 import {
@@ -21,8 +22,9 @@ const TITULO = 26          // FRONT / REAR caption above each rack
 const CHAVE_PREFS = 'netcable_vista_rack'
 
 function lerPrefs() {
-  try { return { cabos: 'pendurado', cor: 'status', lados: 'ambos', ...JSON.parse(localStorage.getItem(CHAVE_PREFS) || '{}') } }
-  catch { return { cabos: 'pendurado', cor: 'status', lados: 'ambos' } }
+  const padrao = { cabos: 'pendurado', cor: 'status', lados: 'ambos' }
+  try { return { ...padrao, ...JSON.parse(localStorage.getItem(CHAVE_PREFS) || '{}') } }
+  catch { return padrao }
 }
 
 // Power supplies drawn at the back of each device.
@@ -32,10 +34,29 @@ function fontesDe(tipo, alturaU) {
   return ['Servidor', 'Storage/NAS'].includes(tipo) && alturaU >= 2 ? 2 : 1
 }
 
-function Traseira({ node, modelo, selecionado }) {
+function Traseira({ node, modelo, selecionado, fotos }) {
   const d = node.data
   const classe = classeStatus(d)
   const fontes = fontesDe(d.tipo, d.alturaU)
+  const foto = fotoDoModelo(modelo, 'traseira', fotos)
+  if (foto) {
+    // Rear photo: the power inlets (where the cords plug in) stay at the right edge.
+    return (
+      <div className={`rack-equip vr-traseira eq-${classe === 'visual' ? 'passivo' : classe} ${selecionado ? 'rack-equip-selecionado' : ''}`}
+        style={{ width: LARGURA_EQUIP, height: d.alturaU * U_PX }} data-dev={node.id}>
+        <div className="rack-foto" style={{ backgroundImage: `url("${foto.imagem}")` }}>
+          <div className="vr-foto-pontos">
+            {d.tipo === 'Nobreak' && Array.from({ length: 8 }, (_, i) => <span key={i} className="vr-foto-ponto" data-saida={i} />)}
+            {Array.from({ length: fontes }, (_, i) => <span key={i} className="vr-foto-ponto" data-fonte={i} />)}
+          </div>
+          <div className="rack-foto-etiqueta">
+            <span className={`led-status eq-${classe === 'visual' ? 'passivo' : classe}`} />
+            <span className="rack-foto-nome">{d.label} · {t('traseira')}</span>
+          </div>
+        </div>
+      </div>
+    )
+  }
   const ventoinhas = ['Servidor', 'Storage/NAS', 'Switch Gerenciável', 'Firewall', 'Roteador'].includes(d.tipo) ? Math.min(4, 1 + d.alturaU) : 0
   return (
     <div className={`rack-equip vr-traseira eq-${classe === 'visual' ? 'passivo' : classe} ${selecionado ? 'rack-equip-selecionado' : ''}`}
@@ -109,6 +130,7 @@ export default function VistaRack({ nodes, edges, modelos, readOnly, projectId, 
     try { localStorage.setItem(CHAVE_PREFS, JSON.stringify(novo)) } catch { /* private mode */ }
     return novo
   })
+  const fotos = useFotosLigadas()
   const [selecao, setSelecao] = useState(null) // { tipo: 'no' | 'cabo', id }
   const [hoverId, setHoverId] = useState(null)
   const [abaInventario, setAbaInventario] = useState('equipamentos')
@@ -158,7 +180,7 @@ export default function VistaRack({ nodes, edges, modelos, readOnly, projectId, 
 
   // ---- measured positions of ports, power supplies and the cards beside the rack --------
   const [pontos, setPontos] = useState({ portas: new Map(), fontes: [], saidas: [], externos: new Map(), devs: new Map() })
-  const estrutura = JSON.stringify([rack?.id, prefs.lados, montados.map(n => [n.id, n.data.rackU, n.data.alturaU, n.data.modeloId, n.data.tipo]), externos.map(n => n.id), escala])
+  const estrutura = JSON.stringify([rack?.id, prefs.lados, fotos, montados.map(n => { const m = modelos.get(n.data.modeloId); return [n.id, n.data.rackU, n.data.alturaU, n.data.modeloId, n.data.tipo, m?.imagem_frente, m?.area_portas?.join()] }), externos.map(n => n.id), escala])
   const medir = useCallback(() => {
     const raiz = cena.current
     if (!raiz) return
@@ -253,6 +275,7 @@ export default function VistaRack({ nodes, edges, modelos, readOnly, projectId, 
   }
 
   const livres = rack.data.us - ocupados(nodes, rack.id).size
+  const temFotos = montados.some(n => { const m = modelos.get(n.data.modeloId); return m && (m.imagem_frente || m.imagem_traseira) })
 
   return (
     <div className="vr">
@@ -282,6 +305,12 @@ export default function VistaRack({ nodes, edges, modelos, readOnly, projectId, 
           <button className={prefs.cor === 'status' ? 'ativo' : ''} onClick={() => mudarPref('cor', 'status')} title={t('Cor pelo estado do link')}><Palette size={13} /> {t('Estado')}</button>
           <button className={prefs.cor === 'tipo' ? 'ativo' : ''} onClick={() => mudarPref('cor', 'tipo')} title={t('Cor pelo tipo de cabo (fibra, cobre)')}>{t('Tipo')}</button>
         </div>
+        {temFotos && (
+          <div className="vr-grupo" role="group" aria-label={t('Fotos')}>
+            <button className={fotos ? 'ativo' : ''} aria-pressed={fotos} onClick={() => definirFotosLigadas(!fotos)}
+              title={t('Mostrar as fotos dos modelos no lugar do desenho')}><Image size={13} /> {t('Fotos')}</button>
+          </div>
+        )}
       </div>
 
       <div className="vr-corpo">
@@ -297,7 +326,7 @@ export default function VistaRack({ nodes, edges, modelos, readOnly, projectId, 
                         onMouseEnter={() => setHoverId(n.id)} onMouseLeave={() => setHoverId(null)}
                         onClick={(e) => { e.stopPropagation(); setSelecao({ tipo: 'no', id: n.id }) }}>
                         <FrenteEstatica data={n.data} modelo={modelos.get(n.data.modeloId)} usos={usosDoEquipamento(n.id, cabos, modelos)}
-                          largura={LARGURA_EQUIP} selecionado={noSelecionado?.id === n.id}
+                          largura={LARGURA_EQUIP} selecionado={noSelecionado?.id === n.id} fotos={fotos}
                           className={destacado && destacado !== n.id && !cabosDoRack.some(c => caboLigado(c) && (c.a.node.id === n.id || c.b.node.id === n.id)) ? 'vr-apagado' : ''} />
                       </div>
                     ))}
@@ -311,7 +340,7 @@ export default function VistaRack({ nodes, edges, modelos, readOnly, projectId, 
                       <div key={n.id} className="vr-montado" style={{ top: posicaoTopo(n, rack.data.us), left: TRILHO }}
                         onMouseEnter={() => setHoverId(n.id)} onMouseLeave={() => setHoverId(null)}
                         onClick={(e) => { e.stopPropagation(); setSelecao({ tipo: 'no', id: n.id }) }}>
-                        <Traseira node={n} modelo={modelos.get(n.data.modeloId)} selecionado={noSelecionado?.id === n.id} />
+                        <Traseira node={n} modelo={modelos.get(n.data.modeloId)} selecionado={noSelecionado?.id === n.id} fotos={fotos} />
                       </div>
                     ))}
                   </Gabinete>

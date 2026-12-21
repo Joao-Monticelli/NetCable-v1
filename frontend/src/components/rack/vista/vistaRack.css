@@ -242,3 +242,7 @@
 .seletor-vista button.ativo { background: #334155; color: #fff; }
 /* Narrow screens (e.g. 1366 px laptops): the view buttons show only their icons */
 @media (max-width: 1450px) { .seletor-vista .sv-rotulo { display: none; } }
+
+/* Rear photo: power inlets kept at the right edge for the cords */
+.vr-foto-pontos { position: absolute; right: 6px; top: 0; bottom: 0; display: flex; align-items: center; gap: 4px; }
+.vr-foto-ponto { width: 7px; height: 7px; border-radius: 2px; background: rgba(2, 6, 23, .55); border: 1px solid rgba(148, 163, 184, .6); }

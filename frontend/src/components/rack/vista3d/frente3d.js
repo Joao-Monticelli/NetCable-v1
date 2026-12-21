@@ -1,6 +1,7 @@
 // Front panel of a device drawn on a canvas (used as the texture of the 3D box).
 // Returns where each port was drawn (0..1 of the panel), so cables plug into the right spot.
 import { portasDoEquipamento } from '../rackUtils'
+import { portasNaFoto } from '../fotoModelo'
 import { classeStatus } from '../../../utils/mapa'
 
 export const PX_POR_U = 92
@@ -27,11 +28,13 @@ function retArredondado(ctx, x, y, w, h, r) {
   ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y); ctx.closePath()
 }
 
-export function desenharFrente(canvas, data, modelo, usos) {
+// foto: { img, area } when the model has a loaded front photo (see fotoModelo).
+export function desenharFrente(canvas, data, modelo, usos, foto = null) {
   const alturaU = data.alturaU || 1
   const W = LARGURA_TEXTURA, H = PX_POR_U * alturaU
   canvas.width = W; canvas.height = H
   const ctx = canvas.getContext('2d')
+  if (foto?.img) return desenharFrenteFoto(ctx, W, H, data, modelo, usos, foto)
   const [c1, c2] = corDoPainel(data.tipo)
   const g = ctx.createLinearGradient(0, 0, 0, H)
   g.addColorStop(0, c1); g.addColorStop(1, c2)
@@ -145,6 +148,28 @@ export function desenharFrente(canvas, data, modelo, usos) {
   ctx.fillStyle = '#0b0f17'; ctx.beginPath(); ctx.arc(W - 70, H / 2, 10, 0, Math.PI * 2); ctx.fill()
   ctx.fillStyle = CORES_LED[status]; ctx.beginPath(); ctx.arc(W - 70, H / 2, 6, 0, Math.PI * 2); ctx.fill()
   return { portas, led: { u: (W - 70) / W, v: 0.5 } }
+}
+
+// The model's photo fills the face; the ports in use are outlined where the rack view puts
+// them (same layout), and a small tag carries the name.
+function desenharFrenteFoto(ctx, W, H, data, modelo, usos, foto) {
+  ctx.fillStyle = '#1a1d22'; ctx.fillRect(0, 0, W, H) // behind transparent cut-outs
+  ctx.drawImage(foto.img, 0, 0, W, H)
+  const online = classeStatus(data) === 'online'
+  const portas = portasNaFoto(portasDoEquipamento(data, modelo), foto.area, data.alturaU || 1)
+  for (const p of portas) {
+    if (!usos.has(p.id)) continue
+    const w = p.w * W, h = p.h * H, x = p.u * W - w / 2, y = p.v * H - h / 2
+    ctx.strokeStyle = p.id.startsWith('s:') ? '#facc15' : '#60a5fa'; ctx.lineWidth = 3
+    ctx.strokeRect(x + 2, y + 2, w - 4, h - 4)
+    if (online) { ctx.fillStyle = '#22c55e'; ctx.fillRect(x + 4, y + 4, 7, 4) }
+  }
+  ctx.font = '700 20px "Segoe UI", Arial, sans-serif'; ctx.textBaseline = 'middle'
+  const nome = cortar(ctx, data.label || '', W * 0.3)
+  const largura = ctx.measureText(nome).width + 22, altura = 30
+  ctx.fillStyle = 'rgba(2,6,23,.72)'; retArredondado(ctx, 46, H - altura - 6, largura, altura, 6); ctx.fill()
+  ctx.fillStyle = '#e2e8f0'; ctx.fillText(nome, 57, H - altura / 2 - 6)
+  return { portas: portas.map(({ id, u, v }) => ({ id, u, v })), led: { u: (W - 48) / W, v: 0.5 } }
 }
 
 function cortar(ctx, texto, largura) {

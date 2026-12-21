@@ -29,7 +29,7 @@ It runs as **one Docker container** on anything: a mini PC, a VM, a NAS, a Raspb
 - 🧰 **Rack view** — one rack at a time, front and rear side by side, patch cords drawn between the real ports (hanging or tidy), an inventory, an inspector with every port and an event log.
 - 🧊 **3D room (optional)** — the racks of a map in a 3D room with their devices, cables and live status; turn it off per browser.
 - 📝 **Device notes** — free-text notes per device, shown only when editing it (never on public pages).
-- 🧩 **Device model library** — register your real gear (e.g. “4× RJ45 + 2× SFP, 1U”) and its front panel is drawn with exactly those ports.
+- 🧩 **Device model library** — register your real gear (e.g. “4× RJ45 + 2× SFP, 1U”) and its front panel is drawn with exactly those ports, or upload photos of its real front and rear.
 - 🔌 **Port-to-port cables** — connect switch port 12 to firewall eth3; ports show as in use with tooltips.
 - 🧲 **Cables from LLDP/CDP** — ask your SNMPv3 switches who is plugged into each port and add the cables (port to port) in one click.
 - 📡 **Server-side monitoring** — TCP (80/443/22) + ICMP in parallel, SNMPv3, or HTTP(S); works with no browser open.
@@ -83,7 +83,7 @@ docker run -d --name netcable -p 8080:8080 -v netcable-data:/app/data --restart 
 ```
 
 Images are published for **amd64** and **arm64** (Raspberry Pi 4/5). Pin a version with
-`ghcr.io/joao-monticelli/netcable:1.2.0` if you prefer controlled upgrades.
+`ghcr.io/joao-monticelli/netcable:1.3.0` if you prefer controlled upgrades.
 
 ### TrueNAS SCALE
 
@@ -127,7 +127,7 @@ Values set in the UI take precedence over the environment variables.
   and do not expose port 8080 to the internet. Set `FORWARDED_ALLOW_IPS` to the proxy's address (or `*` if only the proxy can reach the container),
   otherwise every login looks like it comes from the proxy and the per-IP login limit applies to everybody at once.
 - **Keep a copy of `data/secret.key`** apart from the backups (see [Backups & restore](#backups--restore)).
-- **Pin a version** (`ghcr.io/joao-monticelli/netcable:1.2.0`) and upgrade on purpose.
+- **Pin a version** (`ghcr.io/joao-monticelli/netcable:1.3.0`) and upgrade on purpose.
 - **Turn on 2FA** for admin accounts (My profile).
 - Sessions last `SESSION_HOURS` (24 h). Changing a password ends that user's other sessions; so does an admin resetting
   the password, disabling the account or removing its 2FA.
@@ -148,6 +148,24 @@ The editor header switches between three views of the same map: **Map**, **Racks
 - **3D**: the racks in a row in a room, the devices with their real fronts, patch cords, cables between racks over the top
   and the devices from outside the rack on a cart. Drag to orbit, wheel to zoom, right button to pan; click for the
   inspector, double-click to fly to a device. Offline devices blink red.
+
+### Photos of the real devices
+
+In ⚙️ → *Device models*, each model can have a **front photo** and a **rear photo** (PNG, JPEG or WebP): pick the file,
+drop it on the slot, or click the slot and paste (Ctrl+V) an image copied from another program. Images are shrunk in the
+browser before being sent (about 1600 px wide, under 450 KB); cut-outs with a transparent background keep it.
+
+On the front photo, **drag a box over the block of ports**: the model's ports are laid out inside that box (the number of rows
+follows its shape), so the cables plug in where the real ports are. Without a box, a default area on the right is used.
+
+The photos replace the drawing everywhere the device is mounted in a rack: on the **map** (ports still take cables), in the
+**rack view** (front and rear) and in the **3D room** (textures of the front and the back). The **Photos** button in the rack
+view and the 3D room switches back to the drawing, for every view at once (remembered per browser); it only appears when a
+model has a photo.
+
+Each photo is stored once and served at `/api/fotos/<sha256 of the image>` with a permanent cache, so a map on a TV
+(refreshed every 10 s) downloads it only once. That address works without login, like the public map link: it cannot be
+guessed without the image itself. Map exports and backups carry the photos inside the file.
 
 The 3D view runs in the **browser** (WebGL), not on the server: it adds nothing to the NetCable container. Three.js is only
 downloaded when someone opens the 3D view, it is hidden when the browser has no WebGL, and it can be turned off per browser in
@@ -351,9 +369,28 @@ The database is also copied automatically to `data/backups/` before any schema u
 docker compose pull && docker compose up -d
 ```
 
-Database migrations run automatically. Upgrading from the old two-container setup
-(`netcable-backend` + `netcable-frontend`)? Point the compose file to the single image above and keep
-the same data folder mounted at `/app/data`.
+You can jump several versions at once (e.g. 1.0 → 1.3): your maps, users, history and settings stay in the data folder,
+which the new image keeps using. On start-up NetCable brings the database up to date by itself:
+
+1. If there is anything to change, it first saves a copy of the database, untouched, in
+   `data/backups/pre-migracao-v<N>-<date>.db`.
+2. It applies, in order, every upgrade step the database has not had yet. Each one runs once and only **adds** tables
+   and columns: nothing is deleted or renamed.
+3. If a step fails, NetCable does not start and the log says where the copy is. A step that stopped half-way finishes
+   on the next start.
+
+Every release is tested against databases built by the previous releases themselves (racks, models, port-to-port
+cables, SNMP credentials, history): after the upgrade every row must be there and the old passwords must still work.
+
+**Image tags.** `:latest` is always the latest **release**; `:1.3.0` (or `:1.3`) stays on that version until you change
+it; `:edge` follows the development branch and is not meant for production.
+
+**Going back to the previous version:** stop the container, run the previous tag (e.g. `:1.2.0`). It usually starts on
+the upgraded database (it ignores the new columns). If it does not, also put back the copy: replace `data/netcable.db`
+with `data/backups/pre-migracao-v<N>-<date>.db`. Changes made after the upgrade are lost in that case.
+
+Upgrading from the old two-container setup (`netcable-backend` + `netcable-frontend`)? Point the compose file to the
+single image above and keep the same data folder mounted at `/app/data`.
 
 ## Development
 

@@ -1,8 +1,9 @@
 // 3D room (optional, loaded on demand): the racks of the map with their devices and cables.
 // Three.js is only downloaded when this view is opened.
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Box, Eye, RotateCcw, Sun, SunDim, Palette, X } from 'lucide-react'
+import { Box, Eye, RotateCcw, Sun, SunDim, Palette, X, Image } from 'lucide-react'
 import { Sala3D } from './sala3d'
+import { fotoDoModelo, carregarImagem, useFotosLigadas, definirFotosLigadas } from '../fotoModelo'
 import { listarCabos, assinaturaEstrutura, CORES_ESTADO, CORES_TIPO } from '../vista/modeloRack'
 import { InspetorEquipamento, InspetorCabo } from '../vista/Inspetor'
 import { t, useI18n } from '../../../i18n'
@@ -44,22 +45,43 @@ export default function Vista3D({ nodes, edges, modelos, readOnly, onEditarNo, o
     return () => { sala.current?.destruir(); sala.current = null }
   }, [temRacks])
 
+  // Model photos used by the mounted devices: load them first, the room is rebuilt once they are in.
+  const fotos = useFotosLigadas()
+  const urlsFotos = useMemo(() => {
+    if (!fotos) return []
+    const urls = new Set()
+    for (const n of nodes) {
+      if (!n.parentNode) continue
+      const m = modelos.get(n.data.modeloId)
+      for (const lado of ['frente', 'traseira']) { const f = fotoDoModelo(m, lado); if (f) urls.add(f.imagem) }
+    }
+    return [...urls].sort()
+  }, [nodes, modelos, fotos])
+  const chaveFotos = urlsFotos.join('|')
+  const [fotosProntas, setFotosProntas] = useState('')
+  useEffect(() => {
+    let ativo = true
+    Promise.all(urlsFotos.map(carregarImagem)).then(() => { if (ativo) setFotosProntas(chaveFotos) })
+    return () => { ativo = false }
+  }, [chaveFotos]) // eslint-disable-line react-hooks/exhaustive-deps
+
   // Rebuild only when the layout changes; status changes just recolour.
   const estrutura = useMemo(() => assinaturaEstrutura(nodes, edges), [nodes, edges])
+  const assinaturaModelos = useMemo(() => [...modelos.values()].map(m => `${m.id}:${m.imagem_frente}:${m.imagem_traseira}:${m.area_portas}`).join(','), [modelos])
   useEffect(() => {
     const s = sala.current
     if (!s) return
-    const chave = `${estrutura}|${prefs.cor}|${modelos.size}`
+    const chave = `${estrutura}|${prefs.cor}|${assinaturaModelos}|${fotos}|${fotosProntas}`
     if (construido.current !== chave) {
       const primeiraVez = construido.current === null
-      s.construir(nodes, edges, modelos, prefs.cor)
+      s.construir(nodes, edges, modelos, prefs.cor, fotos)
       construido.current = chave
       if (primeiraVez) s.enquadrar('perspectiva', false)
       s.selecionar(selecao)
     } else {
       s.atualizarStatus(nodes, edges, prefs.cor)
     }
-  }, [nodes, edges, modelos, estrutura, prefs.cor]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [nodes, edges, modelos, estrutura, prefs.cor, assinaturaModelos, fotos, fotosProntas]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { sala.current?.selecionar(selecao) }, [selecao])
   // Search in the header: select the device and fly the camera to it.
@@ -117,6 +139,10 @@ export default function Vista3D({ nodes, edges, modelos, readOnly, onEditarNo, o
           <button className={prefs.sombras ? 'ativo' : ''} onClick={() => mudarPref('sombras', !prefs.sombras)} title={t('Sombras (desligue em computadores mais fracos)')}>
             {prefs.sombras ? <Sun size={13} /> : <SunDim size={13} />} {t('Sombras')}
           </button>
+          {[...modelos.values()].some(m => m.imagem_frente || m.imagem_traseira) && (
+            <button className={fotos ? 'ativo' : ''} aria-pressed={fotos} onClick={() => definirFotosLigadas(!fotos)}
+              title={t('Mostrar as fotos dos modelos no lugar do desenho')}><Image size={13} /> {t('Fotos')}</button>
+          )}
         </div>
       </div>
 

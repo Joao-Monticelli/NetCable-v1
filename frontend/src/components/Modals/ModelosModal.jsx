@@ -4,10 +4,12 @@ import toast from 'react-hot-toast'
 import { api } from '../../services/api'
 import { TIPOS, TIPOS_PASSIVOS, alturaPadrao, portasDoEquipamento } from '../rack/rackUtils'
 import { FrentePreview } from '../rack/RackNodes'
+import FotosModelo from '../rack/FotosModelo'
+import { fotoDoModelo, urlDaFoto } from '../rack/fotoModelo'
 import '../rack/rack.css'
 import { t, useI18n } from '../../i18n'
 
-const VAZIO = { nome: '', fabricante: '', tipo: 'Switch Gerenciável', altura_u: 1, portas_rj45: 24, portas_sfp: 4, prefixo_porta: '' }
+const VAZIO = { nome: '', fabricante: '', tipo: 'Switch Gerenciável', altura_u: 1, portas_rj45: 24, portas_sfp: 4, prefixo_porta: '', imagem_frente: null, imagem_traseira: null, area_portas: null }
 const campo = { width: '100%', padding: '8px', marginTop: '4px', borderRadius: '6px', border: '1px solid #334155', backgroundColor: '#0f172a', color: 'white', fontSize: '13px', boxSizing: 'border-box' }
 const rotulo = { fontSize: '12px', color: '#94a3b8' }
 const botao = { display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '7px 12px', border: 0, borderRadius: '6px', cursor: 'pointer', color: 'white', fontSize: '13px' }
@@ -87,9 +89,11 @@ export default function ModelosModal({ onClose, onChange, podeEditar = true }) {
               {t('Nome das portas: com "eth" as portas viram eth1, eth2…; vazio fica "Porta 1, Porta 2…". As SFP são SFP1, SFP2…')}
             </span>
 
+            <FotosModelo form={form} setForm={setForm} />
+
             <div style={{ background: '#0b1120', border: '1px solid #334155', borderRadius: '8px', padding: '14px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px' }}>
               <span style={{ fontSize: '11px', color: '#64748b', alignSelf: 'flex-start' }}>{t('Prévia no rack')}</span>
-              <FrentePreview modelo={form} data={{
+              <FrentePreview modelo={form} foto={fotoDoModelo(form, 'frente')} data={{
                 label: form.nome || t('Novo modelo'), tipo: form.tipo, alturaU: form.altura_u,
                 ip: TIPOS_PASSIVOS.includes(form.tipo) ? 'Sem IP' : '192.168.0.1',
                 status: TIPOS_PASSIVOS.includes(form.tipo) ? 'visual' : 'online', pingTime: 1.2,
@@ -114,7 +118,12 @@ export default function ModelosModal({ onClose, onChange, podeEditar = true }) {
                   </tr></thead>
                   <tbody>{modelos.map(m => (
                     <tr key={m.id} style={{ borderTop: '1px solid #334155' }}>
-                      <td style={{ padding: '6px' }}><b>{m.nome}</b>{m.fabricante && <div style={{ color: '#64748b', fontSize: '11px' }}>{m.fabricante}</div>}</td>
+                      <td style={{ padding: '6px' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                          {m.imagem_frente && <span className="fm-lista-foto" style={{ backgroundImage: `url("${urlDaFoto(m.imagem_frente)}")` }} title={t('Tem foto')} />}
+                          <div><b>{m.nome}</b>{m.fabricante && <div style={{ color: '#64748b', fontSize: '11px' }}>{m.fabricante}</div>}</div>
+                        </div>
+                      </td>
                       <td style={{ padding: '6px', color: '#cbd5e1' }}>{t(m.tipo)}</td>
                       <td style={{ padding: '6px', color: '#cbd5e1' }}>{m.altura_u}U</td>
                       <td style={{ padding: '6px', color: '#cbd5e1' }}>{resumoPortas(m)}{m.prefixo_porta && <span style={{ color: '#64748b' }}> ({m.prefixo_porta}1…)</span>}</td>

@@ -4,6 +4,27 @@ All notable changes to NetCable. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+## [1.3.0] — 2026-12-21
+
+### Added
+- **Photos of the real devices**: each device model can have a front and a rear photo (⚙️ → *Device models*; pick, drop or
+  paste with Ctrl+V). On the front photo you drag a box over the block of ports, and the cables plug in there. The photos
+  replace the drawing on the map, in the rack view (front and rear) and in the 3D room (textures), with a **Photos** button
+  to switch back to the drawing. Images are shrunk in the browser (≤ 450 KB, transparency kept), stored once and served at
+  `/api/fotos/<sha256>` with a permanent cache (a TV refreshing the map does not download them again); map exports and
+  backups carry them inside the file. Database migration 8 adds the columns; the photos table is created automatically.
+- **Upgrade tests with real databases**: databases built by 1.1.0 and 1.2.0 themselves (racks, models, cables, SNMP
+  credentials, history) are upgraded in every test run; every row must survive, the old passwords must still work and
+  the current API must start on them. A script adds the database of each new release (`backend/tests/fixtures/`).
+
+### Changed
+- **`:latest` now only moves on releases.** Pushes to the development branch publish `:edge` instead, so whoever runs
+  `:latest` never gets unreleased code. The legacy two-container images are also published on releases only.
+- The safety copy taken before a database upgrade is now made before *any* change, so it is exactly the old database
+  (before, the new empty tables were created first). If an upgrade step fails, the log says where that copy is and how to
+  go back; starting an older NetCable on a newer database logs a warning.
+- Docs: *Upgrading* explains what happens on an upgrade, the image tags and how to go back to the previous version.
+
 ### Fixed
 - The header search (Ctrl+K) now works in the rack view (opens the device's rack and selects it) and in the 3D room (flies to
   the device), not only on the map.

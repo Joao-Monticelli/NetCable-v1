@@ -5,6 +5,7 @@ import { resumoPorta } from '../../utils/formatar'
 import { classeStatus } from '../../utils/mapa'
 import { U_PX, portasDoEquipamento, nomePortaRj45, nomePortaSfp, nomeDaPorta } from './rackUtils'
 import { useModelos } from './ModelosContext'
+import { fotoDoModelo, linhasNaFoto, useFotosLigadas } from './fotoModelo'
 import { t, useI18n } from '../../i18n'
 
 // ---------------------------------------------------------------------------
@@ -68,7 +69,8 @@ function Porta({ id, nome, classe, linhaSuperior, online, uso, conectavel, pisca
   )
 }
 
-function Portas({ info, online, usos, conectavel, snmp }) {
+// ajustar: the ports stretch to fill their box (the ports area drawn on a photo).
+function Portas({ info, online, usos, conectavel, snmp, ajustar = false }) {
   if (!info.rj45 && !info.sfp) return null
   // Porta N do desenho = N-ª interface física do equipamento (RJ45 primeiro, depois SFP).
   const links = new Map((snmp?.portas || []).map(p => [p[0], p]))
@@ -78,7 +80,7 @@ function Portas({ info, online, usos, conectavel, snmp }) {
   return (
     <div className="face-portas">
       {info.rj45 > 0 && (
-        <div className="face-portas-grade" style={{ gridTemplateColumns: `repeat(${porLinha}, minmax(4px, 8px))` }}>
+        <div className="face-portas-grade" style={{ gridTemplateColumns: `repeat(${porLinha}, ${ajustar ? '1fr' : 'minmax(4px, 8px)'})` }}>
           {Array.from({ length: info.rj45 }, (_, i) => {
             const id = `p:${i + 1}`
             return <Porta key={id} id={id} nome={nomePortaRj45(i + 1, info.prefixo)} classe="porta-rj45"
@@ -88,7 +90,7 @@ function Portas({ info, online, usos, conectavel, snmp }) {
         </div>
       )}
       {info.sfp > 0 && (
-        <div className="face-sfp" style={{ gridTemplateColumns: `repeat(${Math.ceil(info.sfp / Math.min(2, info.sfp))}, 12px)` }}>
+        <div className="face-sfp" style={{ gridTemplateColumns: `repeat(${Math.ceil(info.sfp / Math.min(2, info.sfp))}, ${ajustar ? '1fr' : '12px'})` }}>
           {Array.from({ length: info.sfp }, (_, i) => {
             const id = `s:${i + 1}`
             return <Porta key={id} id={id} nome={nomePortaSfp(i + 1)} classe="porta-sfp"
@@ -167,8 +169,30 @@ function Face({ data, info, usos, conectavel }) {
   }
 }
 
+// Front from the model's photo: the photo fills the slot, the name sits on a small tag and
+// the ports (where the cables plug in) are laid out over the area marked on the photo.
+function FrenteFoto({ data, info, usos, conectavel, foto }) {
+  const [x, y, w, h] = foto.area
+  const portas = { ...info, linhas: linhasNaFoto(info, foto.area, data.alturaU || 1) }
+  return (
+    <div className="rack-foto" style={{ backgroundImage: `url("${foto.imagem}")` }}>
+      {info.rj45 + info.sfp > 0 && (
+        <div className="rack-foto-portas" style={{ left: `${x}%`, top: `${y}%`, width: `${w}%`, height: `${h}%` }}>
+          <Portas info={portas} online={data.status === 'online'} usos={usos} conectavel={conectavel} snmp={data.snmp} ajustar />
+        </div>
+      )}
+      <div className="rack-foto-etiqueta">
+        <span className={`led-status ${classeStatusDe(data)}`} />
+        <span className="rack-foto-nome">{data.label}</span>
+        {data.manutencaoAte && <Wrench size={9} className="rack-equip-manutencao" aria-label={t('Em manutenção')} />}
+      </div>
+    </div>
+  )
+}
+
 // Frente completa (usada no mapa e na prévia da biblioteca de modelos).
-function Frente({ data, info, usos, conectavel }) {
+function Frente({ data, info, usos, conectavel, foto }) {
+  if (foto) return <FrenteFoto data={data} info={info} usos={usos} conectavel={conectavel} foto={foto} />
   const passivo = data.status === 'visual'
   const online = data.status === 'online'
   const classe = classeStatusDe(data)
@@ -202,23 +226,24 @@ function Frente({ data, info, usos, conectavel }) {
 const CLASSES = { visual: 'eq-passivo', online: 'eq-online', offline: 'eq-offline', inalcancavel: 'eq-inalcancavel' }
 function classeStatusDe(data) { return CLASSES[classeStatus(data)] }
 
-export function FrentePreview({ data, modelo }) {
+export function FrentePreview({ data, modelo, foto = null }) {
   const info = portasDoEquipamento(data, modelo)
   return (
     <div className={`rack-equip ${classeStatusDe(data)}`} style={{ width: 380, height: (data.alturaU || 1) * U_PX }}>
       {/* Prévia fora do mapa: sem pontos de conexão (null) */}
-      <Frente data={data} info={info} usos={new Map()} conectavel={null} />
+      <Frente data={data} info={info} usos={new Map()} conectavel={null} foto={foto} />
     </div>
   )
 }
 
 // Front drawn outside React Flow (rack view): ports in use are marked, no connection points.
-export function FrenteEstatica({ data, modelo, usos, largura, selecionado, className = '' }) {
+export function FrenteEstatica({ data, modelo, usos, largura, selecionado, className = '', fotos = false }) {
   const info = portasDoEquipamento(data, modelo)
+  const foto = fotoDoModelo(modelo, 'frente', fotos)
   return (
     <div className={`rack-equip ${classeStatusDe(data)} ${selecionado ? 'rack-equip-selecionado' : ''} ${className}`}
       style={{ width: largura, height: (data.alturaU || 1) * U_PX }}>
-      <Frente data={{ ...data, modeloNome: modelo?.nome }} info={info} usos={usos || new Map()} conectavel={null} />
+      <Frente data={{ ...data, modeloNome: modelo?.nome }} info={info} usos={usos || new Map()} conectavel={null} foto={foto} />
     </div>
   )
 }
@@ -231,11 +256,12 @@ export const RackDeviceNode = memo(({ id, data, selected, isConnectable }) => {
   const modelos = useModelos()
   const modelo = modelos.get(data.modeloId)
   const info = portasDoEquipamento(data, modelo)
+  const foto = fotoDoModelo(modelo, 'frente', useFotosLigadas())
 
   // Quando as portas mudam (troca de modelo, altura...), o React Flow precisa medir de
   // novo os pontos de conexão; sem isso, cabos em portas novas só apareceriam ao recarregar.
   const atualizarInternos = useUpdateNodeInternals()
-  useEffect(() => { atualizarInternos(id) }, [id, info.rj45, info.sfp, info.linhas, data.alturaU, data.tipo, atualizarInternos])
+  useEffect(() => { atualizarInternos(id) }, [id, info.rj45, info.sfp, info.linhas, data.alturaU, data.tipo, foto?.imagem, foto?.area?.join(), atualizarInternos])
 
   // Portas em uso: handle -> "Outro equipamento · porta". Selecionado como texto para evitar re-renderizações.
   const chave = useStore(useCallback((s) => {
@@ -264,7 +290,7 @@ export const RackDeviceNode = memo(({ id, data, selected, isConnectable }) => {
       {/* Mantidos (invisíveis) para conexões criadas quando o equipamento estava fora do rack */}
       <Handle type="source" position={Position.Top} id="top" style={handleOculto} />
       <Handle type="source" position={Position.Bottom} id="bottom" style={handleOculto} />
-      <Frente data={{ ...data, modeloNome: modelo?.nome }} info={info} usos={usos} conectavel={isConnectable} />
+      <Frente data={{ ...data, modeloNome: modelo?.nome }} info={info} usos={usos} conectavel={isConnectable} foto={foto} />
     </div>
   )
 })

@@ -1,7 +1,7 @@
 name: CI and Docker images
 
-# main  -> tests + image :latest (and :sha)
-# v1.2.3 (tag) -> tests + images :1.2.3, :1.2, :latest
+# main  -> tests + image :edge (and :sha): the development build, never :latest
+# v1.2.3 (tag) -> tests + images :1.2.3, :1.2, :latest (people on :latest only ever get releases)
 # Other branches -> tests + image build (not published), to validate before merging
 # Pull requests -> tests only (nothing is published)
 on:
@@ -140,7 +140,8 @@ jobs:
         with:
           images: ghcr.io/joao-monticelli/netcable
           tags: |
-            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v') }}
+            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') }}
+            type=raw,value=edge,enable=${{ github.ref == 'refs/heads/main' }}
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
             type=sha,format=short
@@ -171,11 +172,12 @@ jobs:
 
       # Legacy images (separate backend + frontend), kept for a while for people
       # still on the old docker-compose. New installs should use the single image.
+      # Their only tag is :latest, so they are published on releases only.
       - name: Build and push legacy backend image
         uses: docker/build-push-action@v6
         with:
           context: ./backend
-          push: ${{ env.PUBLICAR == 'true' }}
+          push: ${{ startsWith(github.ref, 'refs/tags/v') }}
           build-args: APP_VERSION=${{ steps.versao.outputs.app }}
           tags: ghcr.io/joao-monticelli/netcable-backend:latest
 
@@ -183,5 +185,5 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: ./frontend
-          push: ${{ env.PUBLICAR == 'true' }}
+          push: ${{ startsWith(github.ref, 'refs/tags/v') }}
           tags: ghcr.io/joao-monticelli/netcable-frontend:latest

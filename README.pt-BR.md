@@ -26,7 +26,7 @@ Roda em **um único container Docker** em qualquer lugar: mini PC, VM, NAS, Rasp
 - 🧰 **Vista de rack** — um rack por vez, frente e traseira lado a lado, os cabos desenhados entre as portas reais (pendurados ou organizados), inventário, inspetor com todas as portas e log de eventos.
 - 🧊 **Sala 3D (opcional)** — os racks do mapa numa sala em 3D, com equipamentos, cabos e status ao vivo; pode ser desligada por navegador.
 - 📝 **Observações por equipamento** — anotações livres que só aparecem ao editar o equipamento (nunca nas páginas públicas).
-- 🧩 **Biblioteca de modelos** — cadastre seus equipamentos reais (ex.: “4 RJ45 + 2 SFP, 1U”) e a frente é desenhada com essas portas.
+- 🧩 **Biblioteca de modelos** — cadastre seus equipamentos reais (ex.: “4 RJ45 + 2 SFP, 1U”) e a frente é desenhada com essas portas, ou envie fotos da frente e da traseira reais.
 - 🔌 **Cabos porta a porta** — porta 12 do switch → eth3 do firewall; portas em uso ficam marcadas.
 - 🧲 **Cabos pelo LLDP/CDP** — pergunta aos switches em SNMPv3 quem está ligado em cada porta e adiciona os cabos (porta a porta) num clique.
 - 📡 **Monitoramento no servidor** — TCP (80/443/22) + ICMP em paralelo, SNMPv3 ou HTTP(S); funciona sem navegador aberto.
@@ -74,7 +74,7 @@ Enquanto essa conta não existe, quem abrir a página primeiro vira administrado
 container (ou defina `ADMIN_USER` / `ADMIN_PASSWORD`). Veja [Rodando em produção](#rodando-em-produção).
 
 Imagens para **amd64** e **arm64** (Raspberry Pi 4/5). Para atualizar de forma controlada, fixe uma versão:
-`ghcr.io/joao-monticelli/netcable:1.2.0`.
+`ghcr.io/joao-monticelli/netcable:1.3.0`.
 
 **TrueNAS SCALE:** Apps → Discover Apps → Custom App → *Install via YAML* e cole o [`install/trueNAS.yml`](install/trueNAS.yml)
 (ajuste o caminho do pool). Passo a passo no [INSTALL.md](INSTALL.md).
@@ -91,7 +91,7 @@ ambiente estão na tabela do [README em inglês](README.md#configuration) e come
   e não exponha a porta 8080 para a internet. Defina `FORWARDED_ALLOW_IPS` com o endereço do proxy (ou `*` se só o proxy alcança o container);
   senão todo login parece vir do proxy e o limite de tentativas por IP vale para todo mundo ao mesmo tempo.
 - **Guarde uma cópia do `data/secret.key`** separada dos backups (veja [Backup e restauração](#backup-e-restauração)).
-- **Fixe uma versão** (`ghcr.io/joao-monticelli/netcable:1.2.0`) e atualize quando quiser.
+- **Fixe uma versão** (`ghcr.io/joao-monticelli/netcable:1.3.0`) e atualize quando quiser.
 - **Ative o 2FA** nas contas de administrador (Meu perfil).
 - O login dura `SESSION_HOURS` (24 h). Trocar a senha encerra as outras sessões do usuário; o mesmo vale quando o admin
   redefine a senha, desativa a conta ou remove o 2FA dela.
@@ -113,6 +113,25 @@ O cabeçalho do editor alterna entre três vistas do mesmo mapa: **Mapa**, **Rac
 - **3D**: os racks enfileirados numa sala, os equipamentos com a frente real, os patch cords, os cabos entre racks por cima
   e os equipamentos de fora do rack num carrinho. Arraste para girar, roda do mouse para zoom, botão direito para mover;
   clique para o inspetor, duplo clique para ir até o equipamento. Equipamentos offline piscam em vermelho.
+
+### Fotos dos equipamentos reais
+
+Em ⚙️ → *Modelos de equipamento*, cada modelo pode ter uma **foto da frente** e uma **foto da traseira** (PNG, JPEG ou WebP):
+escolha o arquivo, solte-o no campo, ou clique no campo e cole (Ctrl+V) uma imagem copiada de outro programa. As imagens são
+reduzidas no navegador antes do envio (cerca de 1600 px de largura, menos de 450 KB); recortes com fundo transparente
+continuam transparentes.
+
+Na foto da frente, **arraste uma caixa sobre o bloco de portas**: as portas do modelo são distribuídas dentro dela (o número de
+fileiras segue o formato da caixa), e os cabos se ligam onde ficam as portas reais. Sem caixa, vale uma área padrão à direita.
+
+As fotos substituem o desenho em todo lugar onde o equipamento está montado num rack: no **mapa** (as portas continuam
+recebendo cabos), na **vista de rack** (frente e traseira) e na **sala 3D** (texturas da frente e do fundo). O botão **Fotos**
+na vista de rack e na sala 3D volta ao desenho em todas as vistas de uma vez (lembrado por navegador); ele só aparece quando
+algum modelo tem foto.
+
+Cada foto é guardada uma vez só e servida em `/api/fotos/<sha256 da imagem>` com cache permanente, então um mapa na TV
+(atualizado a cada 10 s) baixa a foto uma única vez. Esse endereço funciona sem login, como o link público do mapa: não dá
+para adivinhá-lo sem ter a própria imagem. A exportação de mapas e os backups levam as fotos dentro do arquivo.
 
 A vista 3D roda no **navegador** (WebGL), não no servidor: não pesa nada no contêiner do NetCable. O three.js só é baixado
 quando alguém abre a vista 3D, ela some quando o navegador não tem WebGL e pode ser desligada por navegador em
@@ -300,8 +319,28 @@ Antes de qualquer atualização do banco, uma cópia é salva automaticamente em
 docker compose pull && docker compose up -d
 ```
 
-As migrações do banco rodam sozinhas. Vindo da instalação antiga com dois containers
-(`netcable-backend` + `netcable-frontend`)? Troque o compose pela imagem única acima mantendo a mesma pasta de dados em `/app/data`.
+Dá para pular várias versões de uma vez (ex.: 1.0 → 1.3): mapas, usuários, histórico e configurações ficam na pasta de
+dados, que a imagem nova continua usando. Ao iniciar, o NetCable atualiza o banco sozinho:
+
+1. Se houver algo a mudar, primeiro salva uma cópia do banco, intocada, em `data/backups/pre-migracao-v<N>-<data>.db`.
+2. Aplica, em ordem, cada passo de atualização que o banco ainda não recebeu. Cada um roda uma vez só e apenas
+   **acrescenta** tabelas e colunas: nada é apagado nem renomeado.
+3. Se um passo falhar, o NetCable não inicia e o log diz onde está a cópia. Um passo que parou no meio termina na
+   próxima vez que o NetCable iniciar.
+
+Cada versão é testada contra bancos criados pelas próprias versões anteriores (racks, modelos, cabos porta a porta,
+senhas SNMP, histórico): depois da atualização todas as linhas precisam estar lá e as senhas antigas precisam continuar
+valendo.
+
+**Tags da imagem.** `:latest` é sempre a última **versão lançada**; `:1.3.0` (ou `:1.3`) fica nessa versão até você
+trocar; `:edge` acompanha o desenvolvimento e não é para produção.
+
+**Voltar para a versão anterior:** pare o container e rode a tag anterior (ex.: `:1.2.0`). Normalmente ela sobe no banco
+já atualizado (ignora as colunas novas). Se não subir, devolva também a cópia: substitua `data/netcable.db` por
+`data/backups/pre-migracao-v<N>-<data>.db`. Nesse caso, o que foi feito depois da atualização se perde.
+
+Vindo da instalação antiga com dois containers (`netcable-backend` + `netcable-frontend`)? Troque o compose pela imagem
+única acima mantendo a mesma pasta de dados em `/app/data`.
 
 ## Desenvolvimento
 
