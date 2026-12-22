@@ -1,15 +1,15 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { X, Trash2, Save, Minimize, Bell, BellOff, Server, GitBranch, Wrench, Wand2, Gauge, ExternalLink, Globe, Lock, Eye, StickyNote } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { api } from '../../services/api'
-import { TIPOS, TAMANHOS_RACK, ALTURAS_EQUIP, alturaPadrao, cabe, primeiraPosicaoLivre, ocupados, menorTamanhoRack } from '../rack/rackUtils'
+import { TIPOS, TAMANHOS_RACK, alturaPadrao, ocupados, menorTamanhoRack } from '../rack/rackUtils'
+import { useMontagem, CamposMontagem } from '../rack/MontagemRack'
 import { t, useI18n } from '../../i18n'
 
 const campo = { width: '100%', padding: '10px', marginTop: '5px', borderRadius: '6px', border: '1px solid #334155', backgroundColor: '#0f172a', color: 'white' }
 const rotulo = { fontSize: '14px', color: '#94a3b8' }
 const caixa = { padding: '12px', backgroundColor: '#0f172a', borderRadius: '6px', border: '1px solid #334155', display: 'grid', gap: '10px' }
 const resumoModelo = (m) => [m.portas_rj45 && `${m.portas_rj45}× RJ45`, m.portas_sfp && `${m.portas_sfp}× SFP`].filter(Boolean).join(' + ') || t('sem portas')
-const faixaU = (u, a) => a > 1 ? `U${u}–U${u + a - 1}` : `U${u}`
 
 function Moldura({ titulo, onClose, children, rodape }) {
   return (
@@ -231,38 +231,23 @@ function EquipamentoModal({ node, nodes, modelos, onClose, onUpdate, onDelete, p
   const candidatosUplink = nodes.filter(n => n.type !== 'rack' && n.id !== node.id).sort((a, b) => String(a.data.label).localeCompare(String(b.data.label)))
 
   const racks = nodes.filter(n => n.type === 'rack')
-  const [rackId, setRackId] = useState(node.parentNode || '')
-  const [alturaU, setAlturaU] = useState(node.data.alturaU || modelos.find(m => m.id === node.data.modeloId)?.altura_u || alturaPadrao(node.data.tipo))
-  const [rackU, setRackU] = useState(node.data.rackU || null)
-  const rack = racks.find(r => r.id === rackId)
-
-  // Posições em que o equipamento cabe no rack escolhido (de cima para baixo).
-  const posicoes = useMemo(() => {
-    if (!rack) return []
-    const lista = []
-    for (let u = rack.data.us - alturaU + 1; u >= 1; u--) if (cabe(nodes, rack, u, alturaU, node.id)) lista.push(u)
-    return lista
-  }, [rack, alturaU, nodes, node.id])
-  const posicaoValida = rack ? posicoes.includes(Number(rackU)) : true
-
-  const escolherRack = (id) => {
-    setRackId(id)
-    const r = racks.find(x => x.id === id)
-    if (r) setRackU(primeiraPosicaoLivre(nodes, r, alturaU, node.id))
-  }
-  const escolherAltura = (a) => {
-    setAlturaU(a)
-    if (!rack) return
-    // Mantém a posição atual (ou a original) se couber; senão, a primeira livre.
-    const original = node.parentNode === rack.id ? node.data.rackU : null
-    const candidatas = [Number(rackU), original].filter(Boolean)
-    setRackU(candidatas.find(u => cabe(nodes, rack, u, a, node.id)) ?? primeiraPosicaoLivre(nodes, rack, a, node.id))
-  }
+  const modeloAtual = modelos.find(m => m.id === node.data.modeloId)
+  const montagem = useMontagem({
+    nodes, racks, ignorarId: node.id,
+    inicial: {
+      rackId: node.parentNode || '', u: node.data.rackU, x: node.data.rackX || 0,
+      alturaU: node.data.alturaU || modeloAtual?.altura_u || alturaPadrao(node.data.tipo),
+      largura: node.data.rackLargura || modeloAtual?.largura_rack || 100,
+    },
+  })
+  const { rack } = montagem
+  const posicaoValida = montagem.valida
+  const escolherRack = montagem.escolherRack
 
   const escolherModelo = (id) => {
     setModeloId(id)
     const m = modelos.find(x => x.id === Number(id))
-    if (m) { setTipo(m.tipo); escolherAltura(m.altura_u) }
+    if (m) { setTipo(m.tipo); montagem.escolherTamanho(m.altura_u, m.largura_rack || 100) }
   }
 
   const handleSave = () => {
@@ -272,7 +257,7 @@ function EquipamentoModal({ node, nodes, modelos, onClose, onUpdate, onDelete, p
       observacoes: observacoes.trim(),
       monitorMode: semIp ? 'visual' : monitorMode,
       snmpConfig: semIp ? null : monitorMode === 'snmpv3' ? snmpConfig : monitorMode === 'http' ? configHttpLimpa(httpConfig) : null,
-      rackId: rack ? rack.id : null, rackU: rack ? Number(rackU) : null, alturaU: rack ? Number(alturaU) : null,
+      ...montagem.dados(),
     }
     // Sem IP vira "somente visual"; ao ganhar um IP, aguarda a próxima verificação.
     if (semIp) dados.status = 'visual'
@@ -373,25 +358,11 @@ function EquipamentoModal({ node, nodes, modelos, onClose, onUpdate, onDelete, p
       {racks.length > 0 && (
         <div style={caixa}>
           <span style={{ fontSize: '13px', color: '#cbd5e1', display: 'flex', alignItems: 'center', gap: '6px' }}><Server size={14} /> {t('Montagem em rack')}</span>
-          <select aria-label={t('Rack')} value={rackId} onChange={e => escolherRack(e.target.value)} style={{ ...campo, marginTop: 0 }}>
+          <select aria-label={t('Rack')} value={montagem.rackId} onChange={e => escolherRack(e.target.value)} style={{ ...campo, marginTop: 0 }}>
             <option value="">{t('Fora do rack (solto no mapa)')}</option>
             {racks.map(r => <option key={r.id} value={r.id}>{r.data.label} ({r.data.us}U)</option>)}
           </select>
-          {rack && (
-            <div style={{ display: 'flex', gap: '8px' }}>
-              <label style={{ ...rotulo, fontSize: '12px', flex: 1 }}>{t('Altura')}
-                <select aria-label={t('Altura')} value={alturaU} onChange={e => escolherAltura(Number(e.target.value))} disabled={!!modelo} title={modelo ? t('Definida pelo modelo') : ''} style={{ ...campo, opacity: modelo ? 0.6 : 1 }}>
-                  {ALTURAS_EQUIP.filter(a => a <= rack.data.us).map(a => <option key={a} value={a}>{a}U</option>)}
-                </select>
-              </label>
-              <label style={{ ...rotulo, fontSize: '12px', flex: 2 }}>{t('Posição')}
-                <select aria-label={t('Posição')} value={posicaoValida ? rackU : ''} onChange={e => setRackU(Number(e.target.value))} style={campo}>
-                  {!posicaoValida && <option value="">{t('Sem espaço para {u}U', { u: alturaU })}</option>}
-                  {posicoes.map(u => <option key={u} value={u}>{faixaU(u, alturaU)}</option>)}
-                </select>
-              </label>
-            </div>
-          )}
+          <CamposMontagem m={montagem} modelo={modelo} estilo={campo} rotulo={{ ...rotulo, fontSize: '12px', display: 'block' }} />
         </div>
       )}
 

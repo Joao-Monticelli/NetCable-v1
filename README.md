@@ -26,6 +26,7 @@ It runs as **one Docker container** on anything: a mini PC, a VM, a NAS, a Raspb
 - 🗺️ **Visual map** — drag & drop devices, draw cables, labels, search (`Ctrl+K`) and hover highlighting.
 - 🧭 **Shortcuts between maps** — build an overview map (HQ → branches → datacenter); each shortcut shows the live online/offline count of its map, turns red when something is down there and opens it on double-click.
 - 🗄️ **Realistic racks** — 4U to 48U racks; switches, servers, NAS, patch panels, UPS… snap to U positions. Shrink a rack and the mounted devices move with it.
+- 🖥️ **Tower servers on shelves** — mount a shelf (tray) and stand tower cases on it (e.g. two Dell T610 side by side); drag them left and right, and moving the shelf carries them along.
 - 🧰 **Rack view** — one rack at a time, front and rear side by side, patch cords drawn between the real ports (hanging or tidy), an inventory, an inspector with every port and an event log.
 - 🧊 **3D room (optional)** — the racks of a map in a 3D room with their devices, cables and live status; turn it off per browser.
 - 📝 **Device notes** — free-text notes per device, shown only when editing it (never on public pages).
@@ -83,7 +84,7 @@ docker run -d --name netcable -p 8080:8080 -v netcable-data:/app/data --restart 
 ```
 
 Images are published for **amd64** and **arm64** (Raspberry Pi 4/5). Pin a version with
-`ghcr.io/joao-monticelli/netcable:1.3.0` if you prefer controlled upgrades.
+`ghcr.io/joao-monticelli/netcable:1.4.0` if you prefer controlled upgrades.
 
 ### TrueNAS SCALE
 
@@ -127,7 +128,7 @@ Values set in the UI take precedence over the environment variables.
   and do not expose port 8080 to the internet. Set `FORWARDED_ALLOW_IPS` to the proxy's address (or `*` if only the proxy can reach the container),
   otherwise every login looks like it comes from the proxy and the per-IP login limit applies to everybody at once.
 - **Keep a copy of `data/secret.key`** apart from the backups (see [Backups & restore](#backups--restore)).
-- **Pin a version** (`ghcr.io/joao-monticelli/netcable:1.3.0`) and upgrade on purpose.
+- **Pin a version** (`ghcr.io/joao-monticelli/netcable:1.4.0`) and upgrade on purpose.
 - **Turn on 2FA** for admin accounts (My profile).
 - Sessions last `SESSION_HOURS` (24 h). Changing a password ends that user's other sessions; so does an admin resetting
   the password, disabling the account or removing its 2FA.
@@ -166,6 +167,24 @@ model has a photo.
 Each photo is stored once and served at `/api/fotos/<sha256 of the image>` with a permanent cache, so a map on a TV
 (refreshed every 10 s) downloads it only once. That address works without login, like the public map link: it cannot be
 guessed without the image itself. Map exports and backups carry the photos inside the file.
+
+### Tower servers on a shelf
+
+Not every server is screwed to the rails: a tower case such as a **Dell T610** stands on a **shelf** (a tray screwed in
+like rack-mount gear). NetCable draws it the same way:
+
+1. Add a device of type **Shelf** to the rack (1U by default). The open space above it is marked on the map
+   (*20U above the shelf*) while you edit.
+2. In ⚙️ → *Device models*, create the tower with **Shape: Tower case** and choose the **height in U** it takes standing up
+   (about 10U for a T610) and the **width in the rack**: full, half (2 side by side), one third or one quarter.
+3. Add the servers with that model: the position list shows the places **on the shelf** first (*U4–U13 · on the left · on
+   Shelf 1*). On the map, drag a tower **sideways**; it snaps against the sides of the rack and its neighbour, and lands on
+   the shelf when dropped close to it.
+
+Dragging the shelf carries the towers standing on it (if they all fit at the new place). Two devices may share a U as long as
+they do not overlap across the rack; the server checks it on every save. In the rack view the rear is mirrored (the tower on
+the left at the front is on the right at the back), and the 3D room shows the shelf and the tower cases with their depth.
+The *width* option also works for rack-mount gear that only takes half of the rack, e.g. a small router on a tray.
 
 The 3D view runs in the **browser** (WebGL), not on the server: it adds nothing to the NetCable container. Three.js is only
 downloaded when someone opens the 3D view, it is hidden when the browser has no WebGL, and it can be turned off per browser in
@@ -369,7 +388,7 @@ The database is also copied automatically to `data/backups/` before any schema u
 docker compose pull && docker compose up -d
 ```
 
-You can jump several versions at once (e.g. 1.0 → 1.3): your maps, users, history and settings stay in the data folder,
+You can jump several versions at once (e.g. 1.0 → 1.4): your maps, users, history and settings stay in the data folder,
 which the new image keeps using. On start-up NetCable brings the database up to date by itself:
 
 1. If there is anything to change, it first saves a copy of the database, untouched, in
@@ -382,7 +401,7 @@ which the new image keeps using. On start-up NetCable brings the database up to 
 Every release is tested against databases built by the previous releases themselves (racks, models, port-to-port
 cables, SNMP credentials, history): after the upgrade every row must be there and the old passwords must still work.
 
-**Image tags.** `:latest` is always the latest **release**; `:1.3.0` (or `:1.3`) stays on that version until you change
+**Image tags.** `:latest` is always the latest **release**; `:1.4.0` (or `:1.4`) stays on that version until you change
 it; `:edge` follows the development branch and is not meant for production.
 
 **Going back to the previous version:** stop the container, run the previous tag (e.g. `:1.2.0`). It usually starts on

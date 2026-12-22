@@ -2,14 +2,14 @@ import { useEffect, useState } from 'react'
 import { X, Boxes, Plus, Pencil, Trash2, Save, Loader2 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { api } from '../../services/api'
-import { TIPOS, TIPOS_PASSIVOS, alturaPadrao, portasDoEquipamento } from '../rack/rackUtils'
+import { TIPOS, TIPOS_PASSIVOS, ALTURAS_MODELO, LARGURAS, alturaPadrao, portasDoEquipamento, larguraPx, ehTorre } from '../rack/rackUtils'
 import { FrentePreview } from '../rack/RackNodes'
 import FotosModelo from '../rack/FotosModelo'
 import { fotoDoModelo, urlDaFoto } from '../rack/fotoModelo'
 import '../rack/rack.css'
 import { t, useI18n } from '../../i18n'
 
-const VAZIO = { nome: '', fabricante: '', tipo: 'Switch Gerenciável', altura_u: 1, portas_rj45: 24, portas_sfp: 4, prefixo_porta: '', imagem_frente: null, imagem_traseira: null, area_portas: null }
+const VAZIO = { nome: '', fabricante: '', tipo: 'Switch Gerenciável', altura_u: 1, portas_rj45: 24, portas_sfp: 4, prefixo_porta: '', imagem_frente: null, imagem_traseira: null, area_portas: null, formato: 'rack', largura_rack: 100 }
 const campo = { width: '100%', padding: '8px', marginTop: '4px', borderRadius: '6px', border: '1px solid #334155', backgroundColor: '#0f172a', color: 'white', fontSize: '13px', boxSizing: 'border-box' }
 const rotulo = { fontSize: '12px', color: '#94a3b8' }
 const botao = { display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '7px 12px', border: 0, borderRadius: '6px', cursor: 'pointer', color: 'white', fontSize: '13px' }
@@ -32,6 +32,16 @@ export default function ModelosModal({ onClose, onChange, podeEditar = true }) {
     const altura = alturaPadrao(tipo)
     const padrao = portasDoEquipamento({ tipo, alturaU: altura }, null)
     setForm({ ...form, tipo, altura_u: altura, portas_rj45: padrao.rj45, portas_sfp: padrao.sfp })
+  }
+
+  // A tower stands on a shelf: usually half the rack wide and taller than rack-mount gear.
+  const escolherFormato = (e) => {
+    const formato = e.target.value
+    if (formato === form.formato) return
+    setForm(formato === 'torre'
+      ? { ...form, formato, tipo: form.tipo === 'Switch Gerenciável' ? 'Servidor' : form.tipo, altura_u: Math.max(form.altura_u, 10), largura_rack: form.largura_rack < 100 ? form.largura_rack : 50,
+          portas_rj45: form.tipo === 'Switch Gerenciável' ? 2 : form.portas_rj45, portas_sfp: form.tipo === 'Switch Gerenciável' ? 0 : form.portas_sfp }
+      : { ...form, formato, altura_u: Math.min(form.altura_u, 8) })
   }
 
   const salvar = async (e) => {
@@ -70,6 +80,27 @@ export default function ModelosModal({ onClose, onChange, podeEditar = true }) {
               <label style={rotulo}>{t('Nome do modelo')}<input required value={form.nome} onChange={set('nome')} placeholder={t('Ex: Grandstream GWN7003')} style={campo} /></label>
               <label style={rotulo}>{t('Fabricante')}<input value={form.fabricante || ''} onChange={set('fabricante')} placeholder={t('Ex: Grandstream')} style={campo} /></label>
             </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+              <label style={rotulo}>{t('Formato')}
+                <select aria-label={t('Formato do modelo')} value={form.formato || 'rack'} onChange={escolherFormato} style={campo}>
+                  <option value="rack">{t('De rack (parafusado nos trilhos)')}</option>
+                  <option value="torre">{t('Torre / gabinete (fica sobre uma bandeja)')}</option>
+                </select>
+              </label>
+              <label style={rotulo}>{t('Largura no rack')}
+                <select aria-label={t('Largura do modelo')} value={form.largura_rack || 100} onChange={set('largura_rack', true)} style={campo}>
+                  {[...new Set([...LARGURAS.map(([v]) => v), form.largura_rack || 100])].map(v => {
+                    const nome = LARGURAS.find(([x]) => x === v)?.[1]
+                    return <option key={v} value={v}>{nome ? t(nome) : `${v}%`}</option>
+                  })}
+                </select>
+              </label>
+            </div>
+            {ehTorre(form) && (
+              <span style={{ fontSize: '11px', color: '#64748b', marginTop: '-6px' }}>
+                {t('Servidores torre (ex.: Dell T610) ficam sobre uma Bandeja montada no rack. Escolha a altura que ele ocupa em pé e quantos cabem lado a lado; no mapa, arraste-o para os lados.')}
+              </span>
+            )}
             <div style={{ display: 'grid', gridTemplateColumns: '1.6fr 0.8fr 0.8fr 0.8fr 1fr', gap: '10px' }}>
               <label style={rotulo}>{t('Tipo')}
                 <select aria-label={t('Tipo do modelo')} value={form.tipo} onChange={escolherTipo} style={campo}>
@@ -78,7 +109,7 @@ export default function ModelosModal({ onClose, onChange, podeEditar = true }) {
               </label>
               <label style={rotulo}>{t('Altura')}
                 <select aria-label={t('Altura do modelo')} value={form.altura_u} onChange={set('altura_u', true)} style={campo}>
-                  {[1, 2, 3, 4, 5, 6, 8].map(a => <option key={a} value={a}>{a}U</option>)}
+                  {ALTURAS_MODELO[form.formato === 'torre' ? 'torre' : 'rack'].map(a => <option key={a} value={a}>{a}U</option>)}
                 </select>
               </label>
               <label style={rotulo}>{t('Portas RJ45')}<input aria-label={t('Portas RJ45')} type="number" min="0" max={48 * form.altura_u} value={form.portas_rj45} onChange={set('portas_rj45', true)} style={campo} /></label>
@@ -93,7 +124,7 @@ export default function ModelosModal({ onClose, onChange, podeEditar = true }) {
 
             <div style={{ background: '#0b1120', border: '1px solid #334155', borderRadius: '8px', padding: '14px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px' }}>
               <span style={{ fontSize: '11px', color: '#64748b', alignSelf: 'flex-start' }}>{t('Prévia no rack')}</span>
-              <FrentePreview modelo={form} foto={fotoDoModelo(form, 'frente')} data={{
+              <FrentePreview modelo={form} foto={fotoDoModelo(form, 'frente')} largura={larguraPx(form.largura_rack || 100)} data={{
                 label: form.nome || t('Novo modelo'), tipo: form.tipo, alturaU: form.altura_u,
                 ip: TIPOS_PASSIVOS.includes(form.tipo) ? 'Sem IP' : '192.168.0.1',
                 status: TIPOS_PASSIVOS.includes(form.tipo) ? 'visual' : 'online', pingTime: 1.2,
@@ -125,7 +156,7 @@ export default function ModelosModal({ onClose, onChange, podeEditar = true }) {
                         </div>
                       </td>
                       <td style={{ padding: '6px', color: '#cbd5e1' }}>{t(m.tipo)}</td>
-                      <td style={{ padding: '6px', color: '#cbd5e1' }}>{m.altura_u}U</td>
+                      <td style={{ padding: '6px', color: '#cbd5e1' }}>{m.altura_u}U{ehTorre(m) && <span style={{ color: '#64748b' }}> · {t('torre')}</span>}{m.largura_rack < 100 && <span style={{ color: '#64748b' }}> · {m.largura_rack}%</span>}</td>
                       <td style={{ padding: '6px', color: '#cbd5e1' }}>{resumoPortas(m)}{m.prefixo_porta && <span style={{ color: '#64748b' }}> ({m.prefixo_porta}1…)</span>}</td>
                       <td style={{ padding: '6px', textAlign: 'right', whiteSpace: 'nowrap' }}>
                         {podeEditar && <>

@@ -14,9 +14,9 @@ import { RackNode, RackDeviceNode } from './rack/RackNodes'
 import './rack/rack.css'
 import { ModelosContext } from './rack/ModelosContext'
 import {
-  TRILHO, U_PX, alturaPadrao, uPelaPosicao, posicaoLivreMaisProxima, primeiraPosicaoLivre,
+  TRILHO, U_PX, LARGURA_EQUIP, alturaPadrao, uPelaPosicao, xPelaPosicao, vagaMaisProxima, primeiraVaga,
   noRack, noMontado, noLivre, normalizarRacks, rackNoPonto, posicaoADireita, handlesDoNo, ehPorta,
-  portasDoEquipamento, nomeDaPorta, deslocamentoAoReduzir,
+  portasDoEquipamento, nomeDaPorta, deslocamentoAoReduzir, xDe, larguraDe, larguraPx, ehBandeja, cabe, moverComBandeja,
 } from './rack/rackUtils'
 import { t, useI18n } from '../i18n'
 import VistaRack from './rack/vista/VistaRack'
@@ -146,6 +146,7 @@ const calcularCorConexao = (sourceNode, targetNode) => {
 function NetworkMapContent({ initialNodes = [], initialEdges = [], newEquipment = null, onMapUpdate, onAlertaQueda, onStatusProjeto, onAbrirMapa, readOnly = false, monitor = true, projectId = null, modelos = [], modelosProntos = true, mostrarCabosPorta = true, foco = null, vista = 'mapa' }) {
   const mapaModelos = useMemo(() => new Map(modelos.map(m => [m.id, m])), [modelos])
   const alturaDoEquipamento = (data) => mapaModelos.get(data.modeloId)?.altura_u || alturaPadrao(data.tipo)
+  const larguraDoEquipamento = (data) => mapaModelos.get(data.modeloId)?.largura_rack || 100
   const [nodes, setNodes] = useState(initialNodes)
   const [edges, setEdges] = useState(initialEdges)
   const [selectedNode, setSelectedNode] = useState(null)
@@ -187,8 +188,12 @@ function NetworkMapContent({ initialNodes = [], initialEdges = [], newEquipment 
     )
   }, [nodes, initialEdges])
 
+  // Each addition is applied once: the effect also re-runs when React Flow hands out new helper
+  // functions (e.g. when switching to the rack view and back), which used to add it again.
+  const adicionado = useRef(null)
   useEffect(() => {
-    if (newEquipment && !readOnly) {
+    if (newEquipment && !readOnly && adicionado.current !== newEquipment) {
+      adicionado.current = newEquipment
       let posicaoNoMapa = { x: 250, y: 250 }
       try {
         const centerX = window.innerWidth / 2
@@ -216,7 +221,7 @@ function NetworkMapContent({ initialNodes = [], initialEdges = [], newEquipment 
           modeloId: equipment.modeloId || null,
           mapaDestinoId: equipment.mapaDestinoId || null,
         },
-        _rack: { id: equipment.rackId, u: equipment.rackU, altura: equipment.alturaU },
+        _rack: { id: equipment.rackId, u: equipment.rackU, altura: equipment.alturaU, x: equipment.rackX, largura: equipment.rackLargura },
       }))
       setNodes((nds) => {
         const novos = []
@@ -229,8 +234,9 @@ function NetworkMapContent({ initialNodes = [], initialEdges = [], newEquipment 
           const rack = _rack.id && [...nds, ...novos].find(n => n.id === _rack.id)
           if (rack) {
             const altura = _rack.altura || alturaDoEquipamento(base.data)
-            const u = _rack.u || primeiraPosicaoLivre([...nds, ...novos], rack, altura)
-            if (u) { novos.push(noMontado(base, rack, u, altura)); continue }
+            const largura = _rack.largura || larguraDoEquipamento(base.data)
+            const vaga = _rack.u ? { u: _rack.u, x: _rack.x || 0 } : primeiraVaga([...nds, ...novos], rack, altura, largura)
+            if (vaga) { novos.push(noMontado(base, rack, vaga.u, altura, vaga.x, largura)); continue }
             toast.error(t('Sem espaço no rack para {nome}; adicionado fora do rack.', { nome: base.data.label }))
           }
           novos.push(base)
@@ -310,7 +316,11 @@ function NetworkMapContent({ initialNodes = [], initialEdges = [], newEquipment 
     const ajustadas = changes.map(c => {
       if (c.type === 'position' && c.position) {
         const n = nds.find(x => x.id === c.id)
-        if (n?.type === 'rackDevice') return { ...c, position: { ...c.position, x: TRILHO } }
+        // Whole-width gear only slides up and down; narrower devices (towers on a shelf) also sideways.
+        if (n?.type === 'rackDevice') {
+          const folga = LARGURA_EQUIP - larguraPx(larguraDe(n))
+          return { ...c, position: { ...c.position, x: folga > 0 ? Math.max(TRILHO, Math.min(TRILHO + folga, c.position.x)) : TRILHO } }
+        }
       }
       return c
     })
@@ -327,10 +337,33 @@ function NetworkMapContent({ initialNodes = [], initialEdges = [], newEquipment 
     if (node.type === 'rackDevice') {
       const rack = atuais.find(n => n.id === node.parentNode)
       if (!rack) return
+      const atual = atuais.find(n => n.id === node.id) || node
       const desejado = uPelaPosicao(node.position.y, node.data.alturaU, rack.data.us)
-      const u = posicaoLivreMaisProxima(atuais, rack, desejado, node.data.alturaU, node.id) ?? node.data.rackU
-      if (u !== desejado) toast(t('Posição ocupada: encaixado no U livre mais próximo.'), { icon: '🧲' })
-      setNodes(nds => normalizarRacks(nds.map(n => n.id === node.id ? { ...n, data: { ...n.data, rackU: u } } : n)))
+      if (ehBandeja(atual)) {
+        // A tray carries what stands on it: look for the nearest U where all of it fits.
+        if (desejado === atual.data.rackU) { setNodes(nds => normalizarRacks(nds)); return }
+        for (let d = 0; d <= rack.data.us; d++) {
+          for (const u of [desejado - d, desejado + d]) {
+            if (u === atual.data.rackU || !cabe(atuais, rack, u, atual.data.alturaU, atual.id, xDe(atual), larguraDe(atual))) continue
+            const movido = moverComBandeja(atuais, rack, atual, u, mapaModelos)
+            if (!movido) continue
+            if (movido.levados) toast(t('A bandeja levou junto {n} equipamento(s) que estão sobre ela.', { n: movido.levados }), { icon: '🗄️' })
+            else if (u !== desejado) toast(t('Posição ocupada: encaixado no U livre mais próximo.'), { icon: '🧲' })
+            const novoU = new Map(movido.nodes.filter(n => n.parentNode === rack.id).map(n => [n.id, n.data.rackU]))
+            setNodes(nds => normalizarRacks(nds.map(n => novoU.has(n.id) && novoU.get(n.id) !== n.data.rackU
+              ? { ...n, data: { ...n.data, rackU: novoU.get(n.id) } } : n)))
+            return
+          }
+        }
+        setNodes(nds => normalizarRacks(nds))
+        return
+      }
+      const largura = larguraDe(atual)
+      const xDesejado = largura < 100 ? xPelaPosicao(node.position.x, largura) : 0
+      const vaga = vagaMaisProxima(atuais, rack, desejado, xDesejado, node.data.alturaU, largura, node.id) || { u: node.data.rackU, x: xDe(atual) }
+      if (vaga.u !== desejado) toast(t('Posição ocupada: encaixado no U livre mais próximo.'), { icon: '🧲' })
+      setNodes(nds => normalizarRacks(nds.map(n => n.id === node.id
+        ? { ...n, data: { ...n.data, rackU: vaga.u, rackX: largura < 100 ? vaga.x : undefined } } : n)))
       return
     }
     if (node.type !== 'custom' || node.data?.tipo === TIPO_ATALHO) return  // atalhos não vão para dentro de racks
@@ -340,10 +373,13 @@ function NetworkMapContent({ initialNodes = [], initialEdges = [], newEquipment 
     const rack = rackNoPonto(atuais.filter(n => n.id !== node.id), centro)
     if (!rack) return
     const alturaU = alturaDoEquipamento(node.data)
+    const larguraU = larguraDoEquipamento(node.data)
     const desejado = uPelaPosicao(centro.y - rack.position.y - (alturaU * U_PX) / 2, alturaU, rack.data.us)
-    const u = posicaoLivreMaisProxima(atuais, rack, desejado, alturaU, node.id)
-    if (u == null) { toast.error(t('Não há {u}U livres no rack {rack}.', { u: alturaU, rack: rack.data.label })); return }
-    setNodes(nds => normalizarRacks(nds.map(n => n.id === node.id ? noMontado(n, rack, u, alturaU) : n)))
+    const xDesejado = xPelaPosicao(centro.x - rack.position.x - larguraPx(larguraU) / 2, larguraU)
+    const vaga = vagaMaisProxima(atuais, rack, desejado, xDesejado, alturaU, larguraU, node.id)
+    if (!vaga) { toast.error(t('Não há {u}U livres no rack {rack}.', { u: alturaU, rack: rack.data.label })); return }
+    const u = vaga.u
+    setNodes(nds => normalizarRacks(nds.map(n => n.id === node.id ? noMontado(n, rack, u, alturaU, vaga.x, larguraU) : n)))
     toast.success(t('{nome} montado no {rack} ({faixa})', { nome: node.data.label, rack: rack.data.label, faixa: `U${u}${alturaU > 1 ? `-${u + alturaU - 1}` : ''}` }))
   }, [readOnly, mapaModelos])
 
@@ -478,7 +514,7 @@ function NetworkMapContent({ initialNodes = [], initialEdges = [], newEquipment 
 
   const handleUpdateNode = (id, newData) => {
     if (readOnly) return
-    const { rackId, rackU, alturaU, us, ...dados } = newData
+    const { rackId, rackU, alturaU, rackX, rackLargura, us, ...dados } = newData
     setNodes((nds) => {
       const alvo = nds.find(n => n.id === id)
       if (!alvo) return nds
@@ -493,7 +529,7 @@ function NetworkMapContent({ initialNodes = [], initialEdges = [], newEquipment 
         }
       } else if (rackId) {
         const rack = nds.find(n => n.id === rackId)
-        if (rack) novo = noMontado(novo, rack, rackU, alturaU)
+        if (rack) novo = noMontado(novo, rack, rackU, alturaU, rackX || 0, rackLargura || 100)
       } else if (alvo.parentNode && 'rackId' in newData) {
         novo = noLivre(novo, nds.find(n => n.id === alvo.parentNode))
       }

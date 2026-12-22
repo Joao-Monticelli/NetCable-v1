@@ -71,6 +71,11 @@ class Equipamento(Base):
     rack_id = Column(String, nullable=True, index=True)
     rack_u = Column(Integer, nullable=True)
     altura_u = Column(Integer, nullable=True)
+    # Across the rack, in % of the space between the rails: where the device starts (from the
+    # left, seen from the front) and how wide it is. Empty = the whole width (rack-mount gear);
+    # narrower devices (tower servers on a shelf, half-width boxes) sit side by side.
+    rack_x = Column(Integer, nullable=True)
+    rack_largura = Column(Integer, nullable=True)
     # Modelo da biblioteca (define portas RJ45/SFP e altura desenhadas na frente).
     modelo_id = Column(Integer, ForeignKey("modelos_equipamento.id"), nullable=True)
     # Uplink: equipamento do qual este depende para ser alcançado (ex.: o switch onde está ligado).
@@ -152,6 +157,10 @@ class ModeloEquipamento(Base):
     imagem_frente = Column(String, nullable=True)
     imagem_traseira = Column(String, nullable=True)
     area_portas = Column(String, nullable=True)
+    # "rack" (screwed to the rails) or "torre" (a tower case standing on a rack shelf), and the
+    # share of the rack width it takes (100 = whole width, 50 = two side by side...).
+    formato = Column(String, default="rack", nullable=False)
+    largura_rack = Column(Integer, default=100, nullable=False)
 
 
 class ImagemModelo(Base):

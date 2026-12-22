@@ -386,8 +386,15 @@ def atualizar_projeto_nome(db: Session, projeto_id: int, novo_nome: str):
     return db_projeto
 
 
+def faixa_horizontal(eq):
+    """(start, width) across the rack in %; devices saved before 1.4 take the whole width."""
+    x, largura = eq.get("rackX"), eq.get("rackLargura")
+    return (x or 0, largura or 100)
+
+
 def validar_racks(equipamentos):
-    """Confere que cada equipamento montado cabe no rack e não se sobrepõe a outro."""
+    """Confere que cada equipamento montado cabe no rack e não se sobrepõe a outro.
+    Two devices may share a U when they sit side by side (towers on a shelf)."""
     racks = {eq["id"]: eq for eq in equipamentos if eq["tipo"] == "Rack"}
     for rack in racks.values():
         if not rack.get("alturaU") or not 1 <= rack["alturaU"] <= 60:
@@ -402,11 +409,14 @@ def validar_racks(equipamentos):
         u, altura = eq.get("rackU"), eq.get("alturaU")
         if not u or not altura or u < 1 or altura < 1 or u + altura - 1 > rack["alturaU"]:
             return f"'{eq['nome']}' não cabe no rack '{rack['nome']}' nessa posição."
+        x, largura = faixa_horizontal(eq)
+        if not 10 <= largura <= 100 or x < 0 or x + largura > 100:
+            return f"'{eq['nome']}' não cabe no rack '{rack['nome']}' nessa posição."
         for posicao in range(u, u + altura):
-            outro = ocupacao.setdefault(rack["id"], {}).get(posicao)
-            if outro:
-                return f"'{eq['nome']}' e '{outro}' ocupam o mesmo U{posicao} no rack '{rack['nome']}'."
-            ocupacao[rack["id"]][posicao] = eq["nome"]
+            for (outro_x, outra_largura, outro) in ocupacao.setdefault(rack["id"], {}).setdefault(posicao, []):
+                if x < outro_x + outra_largura and outro_x < x + largura:
+                    return f"'{eq['nome']}' e '{outro}' ocupam o mesmo U{posicao} no rack '{rack['nome']}'."
+            ocupacao[rack["id"]][posicao].append((x, largura, eq["nome"]))
     return None
 
 
@@ -439,6 +449,9 @@ def salvar_mapa(db: Session, projeto_id: int, equipamentos: list, conexoes: list
             notificar=eq.get('notificar', True) is not False,
             status_publico=eq.get('statusPublico', True) is not False,
             rack_id=eq.get('rackId'), rack_u=eq.get('rackU'), altura_u=eq.get('alturaU'),
+            # Whole-width devices keep both empty, as before 1.4.
+            rack_x=eq.get('rackX') or None if eq.get('rackId') else None,
+            rack_largura=eq.get('rackLargura') if eq.get('rackId') and (eq.get('rackLargura') or 100) < 100 else None,
             modelo_id=eq.get('modeloId'), depende_de=eq.get('dependeDe') or None,
             mapa_destino_id=eq.get('mapaDestinoId') or None,
             observacoes=(eq.get('observacoes') or '').strip() or None,

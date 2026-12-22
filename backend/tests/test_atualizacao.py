@@ -74,7 +74,7 @@ def _migrar(caminho):
 
 def test_ha_bancos_das_versoes_lancadas():
     versoes = [_versao(f) for f in FIXTURES]
-    assert {"v1.1.0", "v1.2.0"} <= set(versoes), versoes
+    assert {"v1.1.0", "v1.2.0", "v1.3.0"} <= set(versoes), versoes
 
 
 @pytest.mark.parametrize("fixture", FIXTURES, ids=_versao)
@@ -121,6 +121,9 @@ def test_atualizar_mantem_todos_os_dados(fixture, tmp_path):
         assert {(c["source"], c["source_handle"], c["target"], c["target_handle"]) for c in arquivo["conexoes"]} == {
             ("sw1", "s:1", "srv1", "p:1"), ("sw1", "p:2", "pp1", "p:2"), ("sw1", "p:14", "ap1", "left")}
         assert arquivo["modelos"][0]["prefixo_porta"] == "Gi1/0/" and arquivo["modelos"][0]["imagem_frente"] is None
+        # Old models stay rack-mount gear, whole width; old devices keep the whole width of the rack.
+        assert (arquivo["modelos"][0]["formato"], arquivo["modelos"][0]["largura_rack"]) == ("rack", 100)
+        assert all(e["rack_x"] is None and e["rack_largura"] is None for e in arquivo["equipamentos"])
         assert db.query(models.HistoricoStatus).count() == len(antes["historico_status"][1]) > 0
     engine.dispose()
 

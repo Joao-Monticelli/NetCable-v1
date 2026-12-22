@@ -145,3 +145,36 @@
 .fm-link { background: none; border: 0; color: #60a5fa; cursor: pointer; font-size: 11px; margin-left: 6px; padding: 0; }
 .fm-lista-foto { width: 64px; height: 12px; flex: 0 0 64px; border-radius: 2px; background: #111827 center / 100% 100% no-repeat; border: 1px solid #334155; }
 .fm-envio:focus-visible { outline: 2px solid #3b82f6; outline-offset: 3px; border-radius: 4px; }
+
+/* ===================== Tower case on a shelf (e.g. Dell T610 upright) ===================== */
+.rack-equip.rack-torre {
+  background: linear-gradient(90deg, #1b2029 0%, #2b3341 18%, #2b3341 82%, #1b2029 100%);
+  border-radius: 4px 4px 2px 2px; border-color: #11151c;
+}
+.torre { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; padding: 6px 8px 5px; box-sizing: border-box; }
+.torre-id { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 3px 5px; border-radius: 3px; background: rgba(0,0,0,.28); }
+.torre-baias { display: grid; gap: 3px; }
+.torre-baia { height: 9px; border-radius: 1px; background: linear-gradient(180deg, #0b0f17, #161c26); border: 1px solid #3b4453; position: relative; }
+.torre-baia::after { content: ''; position: absolute; right: 6px; top: 3px; width: 10px; height: 2px; background: #4b5563; border-radius: 1px; }
+.torre-grade { flex: 1; min-height: 6px; border-radius: 2px; border: 1px solid #10141b;
+  background: radial-gradient(circle, #0a0d12 1.1px, transparent 1.4px) 0 0 / 5px 5px, #232a35; }
+.torre-portas { display: flex; justify-content: center; }
+.torre-pe { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 10px; }
+
+/* ===================== Rack shelf (tray) ===================== */
+.rack-equip.rack-bandeja { overflow: visible; background: none; border: 0; box-shadow: none; align-items: flex-end; position: relative; }
+.rack-bandeja .rack-orelha { height: 100%; }
+.bandeja-placa {
+  flex: 1; height: 62%; min-width: 0; display: flex; align-items: center; padding: 0 8px; box-sizing: border-box;
+  border-radius: 1px; border-top: 2px solid #cbd5e1;
+  background: radial-gradient(circle, rgba(15,23,42,.65) 1.2px, transparent 1.5px) 0 0 / 7px 7px, linear-gradient(180deg, #9aa3ad, #6b7480);
+  box-shadow: 0 2px 3px rgba(0,0,0,.55);
+}
+.bandeja-nome { font-size: 9px; font-weight: bold; color: #0f172a; background: rgba(226,232,240,.8); border-radius: 2px; padding: 0 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.bandeja-espaco {
+  position: absolute; left: 0; right: 0; bottom: 100%; box-sizing: border-box; pointer-events: none;
+  border: 1px dashed rgba(148,163,184,.45); border-bottom: 0; border-radius: 3px 3px 0 0;
+  background: repeating-linear-gradient(135deg, rgba(148,163,184,.05) 0 6px, transparent 6px 12px);
+  display: flex; align-items: flex-start; justify-content: center;
+}
+.bandeja-espaco span { margin-top: 4px; font-size: 9px; color: #94a3b8; background: rgba(15,23,42,.8); border-radius: 8px; padding: 1px 7px; white-space: nowrap; }

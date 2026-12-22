@@ -3,7 +3,7 @@ import { Handle, Position, useStore, useUpdateNodeInternals } from 'reactflow'
 import { Server, BellOff, Activity, Wrench, Thermometer } from 'lucide-react'
 import { resumoPorta } from '../../utils/formatar'
 import { classeStatus } from '../../utils/mapa'
-import { U_PX, portasDoEquipamento, nomePortaRj45, nomePortaSfp, nomeDaPorta } from './rackUtils'
+import { U_PX, portasDoEquipamento, nomePortaRj45, nomePortaSfp, nomeDaPorta, ehBandeja, ehTorre, compartimento, ladoNoRack } from './rackUtils'
 import { useModelos } from './ModelosContext'
 import { fotoDoModelo, linhasNaFoto, useFotosLigadas } from './fotoModelo'
 import { t, useI18n } from '../../i18n'
@@ -190,9 +190,66 @@ function FrenteFoto({ data, info, usos, conectavel, foto }) {
   )
 }
 
+// Tower case standing on a shelf (e.g. a Dell T610 upright): name and status at the top,
+// drive bays, the front grille, the ports (if the model has front ports) and the power button.
+function FrenteTorre({ data, info, usos, conectavel }) {
+  const online = data.status === 'online'
+  const alturaU = data.alturaU || 1
+  return (
+    <div className="torre">
+      <div className="torre-id">
+        <span className={`led-status ${classeStatusDe(data)}`} />
+        <div className="rack-equip-textos">
+          <div className="rack-equip-nome">{data.label}</div>
+          <div className="rack-equip-ip"><span className="rack-equip-ip-texto">{data.status === 'visual' ? (data.modeloNome || t(data.tipo)) : data.ip}</span></div>
+        </div>
+        {data.manutencaoAte && <Wrench size={10} className="rack-equip-manutencao" aria-label={t('Em manutenção')} />}
+      </div>
+      {alturaU >= 4 && (
+        <div className="torre-baias">
+          {Array.from({ length: alturaU >= 8 ? 2 : 1 }, (_, i) => <span key={i} className="torre-baia" />)}
+        </div>
+      )}
+      <div className="torre-grade" />
+      {info.rj45 + info.sfp > 0 && (
+        <div className="torre-portas"><Portas info={info} online={online} usos={usos} conectavel={conectavel} snmp={data.snmp} /></div>
+      )}
+      <div className="torre-pe">
+        <span className={`botao-power ${online ? 'on' : ''}`} />
+        {online && data.pingTime != null && <span className="rack-equip-ping"><Activity size={8} /> {data.pingTime}ms</span>}
+      </div>
+    </div>
+  )
+}
+
+// Rack shelf (tray): a perforated plate screwed to the rails, where tower cases stand.
+function FrenteBandeja({ data }) {
+  return (
+    <>
+      <span className="rack-orelha"><i /><i /></span>
+      <div className="bandeja-placa">
+        <span className="bandeja-nome">{data.label}</span>
+      </div>
+      <span className="rack-orelha"><i /><i /></span>
+    </>
+  )
+}
+
+// Dashed outline of the open space above a tray: how tall it is and how much width is left.
+export function EspacoBandeja({ altura, livre, largura }) {
+  if (altura <= 0 || livre <= 0) return null
+  return (
+    <div className="bandeja-espaco" style={{ height: altura * U_PX }} aria-hidden="true">
+      <span>{t('{u}U sobre a bandeja', { u: altura })}{livre < largura ? ` · ${t('{p}% da largura livre', { p: livre })}` : ''}</span>
+    </div>
+  )
+}
+
 // Frente completa (usada no mapa e na prévia da biblioteca de modelos).
-function Frente({ data, info, usos, conectavel, foto }) {
+function Frente({ data, info, usos, conectavel, foto, torre = false }) {
   if (foto) return <FrenteFoto data={data} info={info} usos={usos} conectavel={conectavel} foto={foto} />
+  if (torre) return <FrenteTorre data={data} info={info} usos={usos} conectavel={conectavel} />
+  if (ehBandeja({ data })) return <FrenteBandeja data={data} />
   const passivo = data.status === 'visual'
   const online = data.status === 'online'
   const classe = classeStatusDe(data)
@@ -226,24 +283,26 @@ function Frente({ data, info, usos, conectavel, foto }) {
 const CLASSES = { visual: 'eq-passivo', online: 'eq-online', offline: 'eq-offline', inalcancavel: 'eq-inalcancavel' }
 function classeStatusDe(data) { return CLASSES[classeStatus(data)] }
 
-export function FrentePreview({ data, modelo, foto = null }) {
+export function FrentePreview({ data, modelo, foto = null, largura = 380 }) {
   const info = portasDoEquipamento(data, modelo)
   return (
-    <div className={`rack-equip ${classeStatusDe(data)}`} style={{ width: 380, height: (data.alturaU || 1) * U_PX }}>
+    <div className={`rack-equip ${classeStatusDe(data)} ${classeForma(data, modelo)}`} style={{ width: largura, height: (data.alturaU || 1) * U_PX }}>
       {/* Prévia fora do mapa: sem pontos de conexão (null) */}
-      <Frente data={data} info={info} usos={new Map()} conectavel={null} foto={foto} />
+      <Frente data={data} info={info} usos={new Map()} conectavel={null} foto={foto} torre={ehTorre(modelo)} />
     </div>
   )
 }
+
+const classeForma = (data, modelo) => ehTorre(modelo) ? 'rack-torre' : (ehBandeja({ data }) ? 'rack-bandeja' : '')
 
 // Front drawn outside React Flow (rack view): ports in use are marked, no connection points.
 export function FrenteEstatica({ data, modelo, usos, largura, selecionado, className = '', fotos = false }) {
   const info = portasDoEquipamento(data, modelo)
   const foto = fotoDoModelo(modelo, 'frente', fotos)
   return (
-    <div className={`rack-equip ${classeStatusDe(data)} ${selecionado ? 'rack-equip-selecionado' : ''} ${className}`}
+    <div className={`rack-equip ${classeStatusDe(data)} ${classeForma(data, modelo)} ${selecionado ? 'rack-equip-selecionado' : ''} ${className}`}
       style={{ width: largura, height: (data.alturaU || 1) * U_PX }}>
-      <Frente data={{ ...data, modeloNome: modelo?.nome }} info={info} usos={usos || new Map()} conectavel={null} foto={foto} />
+      <Frente data={{ ...data, modeloNome: modelo?.nome }} info={info} usos={usos || new Map()} conectavel={null} foto={foto} torre={ehTorre(modelo)} />
     </div>
   )
 }
@@ -261,7 +320,7 @@ export const RackDeviceNode = memo(({ id, data, selected, isConnectable }) => {
   // Quando as portas mudam (troca de modelo, altura...), o React Flow precisa medir de
   // novo os pontos de conexão; sem isso, cabos em portas novas só apareceriam ao recarregar.
   const atualizarInternos = useUpdateNodeInternals()
-  useEffect(() => { atualizarInternos(id) }, [id, info.rj45, info.sfp, info.linhas, data.alturaU, data.tipo, foto?.imagem, foto?.area?.join(), atualizarInternos])
+  useEffect(() => { atualizarInternos(id) }, [id, info.rj45, info.sfp, info.linhas, data.alturaU, data.rackLargura, data.tipo, modelo?.formato, foto?.imagem, foto?.area?.join(), atualizarInternos])
 
   // Portas em uso: handle -> "Outro equipamento · porta". Selecionado como texto para evitar re-renderizações.
   const chave = useStore(useCallback((s) => {
@@ -282,15 +341,28 @@ export const RackDeviceNode = memo(({ id, data, selected, isConnectable }) => {
   }, [id, modelos]))
   const usos = new Map(JSON.parse(chave))
 
+  // A tray shows the open space above it while the map is being edited.
+  const espaco = useStore(useCallback((s) => {
+    if (!ehBandeja({ data }) || !isConnectable) return ''
+    const nos = Array.from(s.nodeInternals.values())
+    const eu = nos.find(n => n.id === id)
+    const rack = eu && nos.find(n => n.id === eu.parentNode)
+    if (!rack) return ''
+    const c = compartimento(nos, rack, eu, modelos)
+    return `${c.altura}|${c.livre}|${c.w}`
+  }, [id, data, isConnectable, modelos]))
+  const [altEspaco, livreEspaco, largEspaco] = espaco ? espaco.split('|').map(Number) : [0, 0, 0]
+
   return (
-    <div className={`rack-equip ${classeStatusDe(data)} ${selected ? 'rack-equip-selecionado' : ''}`}
-      title={`${data.inalcancavelPor ? t('Inalcançável: {nome} (uplink) está offline', { nome: data.inalcancavelNome }) + '\n' : ''}${data.label}${data.ip && data.ip !== 'Sem IP' ? ` — ${data.ip}` : ''}${modelo ? ` · ${modelo.nome}` : ''} · U${data.rackU}${data.alturaU > 1 ? `-${data.rackU + data.alturaU - 1}` : ''}`}>
+    <div className={`rack-equip ${classeStatusDe(data)} ${classeForma(data, modelo)} ${selected ? 'rack-equip-selecionado' : ''}`}
+      title={`${data.inalcancavelPor ? t('Inalcançável: {nome} (uplink) está offline', { nome: data.inalcancavelNome }) + '\n' : ''}${data.label}${data.ip && data.ip !== 'Sem IP' ? ` — ${data.ip}` : ''}${modelo ? ` · ${modelo.nome}` : ''} · U${data.rackU}${data.alturaU > 1 ? `-${data.rackU + data.alturaU - 1}` : ''}${data.rackLargura < 100 ? ` · ${ladoNoRack(data)}` : ''}`}>
       <Handle type="source" position={Position.Left} id="left" style={handleLateral} />
       <Handle type="source" position={Position.Right} id="right" style={handleLateral} />
       {/* Mantidos (invisíveis) para conexões criadas quando o equipamento estava fora do rack */}
       <Handle type="source" position={Position.Top} id="top" style={handleOculto} />
       <Handle type="source" position={Position.Bottom} id="bottom" style={handleOculto} />
-      <Frente data={{ ...data, modeloNome: modelo?.nome }} info={info} usos={usos} conectavel={isConnectable} foto={foto} />
+      <Frente data={{ ...data, modeloNome: modelo?.nome }} info={info} usos={usos} conectavel={isConnectable} foto={foto} torre={ehTorre(modelo)} />
+      {espaco && <EspacoBandeja altura={altEspaco} livre={livreEspaco} largura={largEspaco} />}
     </div>
   )
 })

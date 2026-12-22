@@ -246,3 +246,10 @@
 /* Rear photo: power inlets kept at the right edge for the cords */
 .vr-foto-pontos { position: absolute; right: 6px; top: 0; bottom: 0; display: flex; align-items: center; gap: 4px; }
 .vr-foto-ponto { width: 7px; height: 7px; border-radius: 2px; background: rgba(2, 6, 23, .55); border: 1px solid rgba(148, 163, 184, .6); }
+
+/* Open space above a tray (towers stand there); drawn behind the devices. */
+.vr-espaco { position: absolute; height: 0; z-index: 0; pointer-events: none; }
+.vr-espaco .bandeja-espaco { left: 0; right: 0; }
+/* Rear of a tower case: name at the top, fans in the middle, power supply at the bottom. */
+.vr-traseira-torre .vr-tras-corpo { flex-direction: column; justify-content: space-between; align-items: center; padding: 8px 6px; }
+.vr-traseira-torre .vr-tras-id { flex: 0 0 auto; width: 100%; text-align: center; }

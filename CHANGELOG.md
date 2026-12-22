@@ -4,6 +4,23 @@ All notable changes to NetCable. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+## [1.4.0] — 2026-12-22
+
+### Added
+- **Tower servers on rack shelves**: a new device type **Shelf** (a tray screwed to the rails) and models with
+  **Shape: Tower case**, a height in U of up to 20U (a Dell T610 upright is about 10U) and a **width in the rack** (full, half,
+  one third, one quarter). Towers stand side by side on the shelf; on the map they can be dragged sideways (snapping to
+  the rack sides and to their neighbour) and land on a shelf dropped close to it. Moving a shelf carries the towers on it.
+  The open space above each shelf is marked while editing, and the position list of the device windows shows the places on
+  a shelf first. The rack view (rear mirrored) and the 3D room draw the shelf and the tower cases. Two devices may now share
+  a U when they do not overlap across the rack (checked by the server on every save). Database migration 9 adds the
+  columns; maps, models and backups from older versions load as whole-width rack-mount gear.
+- The upgrade tests now also start from a database built by 1.3.0.
+- QA robot: `QA_SO=<text>` runs only the scenarios whose name contains the text.
+
+### Fixed
+- Switching to the rack view (or 3D) right after adding a device no longer adds it a second time on the map.
+
 ## [1.3.0] — 2026-12-21
 
 ### Added

@@ -25,7 +25,8 @@ FORMATO = "netcable-mapa"
 VERSAO = 2
 PADRAO_ARQUIVO = re.compile(r"^netcable-backup-\d{8}-\d{6}\.zip$")
 CAMPOS_MODELO = ("nome", "fabricante", "tipo", "altura_u", "portas_rj45", "portas_sfp", "prefixo_porta",
-                 "imagem_frente", "imagem_traseira", "area_portas")
+                 "imagem_frente", "imagem_traseira", "area_portas",
+                 "formato", "largura_rack")
 SNMP_SEM_SENHA = ("username", "authProtocol", "privProtocol", "port")
 
 
@@ -45,6 +46,7 @@ def exportar_projeto(db, projeto, abrir_config, versao_app="dev"):
             "pos_x": eq.pos_x, "pos_y": eq.pos_y, "width": eq.width, "height": eq.height,
             "monitor_mode": eq.monitor_mode or "ip", "snmp": snmp, "notificar": eq.notificar, "status_publico": eq.status_publico,
             "rack_id": eq.rack_id, "rack_u": eq.rack_u, "altura_u": eq.altura_u,
+            "rack_x": eq.rack_x, "rack_largura": eq.rack_largura,
             "modelo": modelo.nome if modelo else None, "depende_de": eq.depende_de,
             "mapa_destino": nomes_projetos.get(eq.mapa_destino_id),
             "observacoes": eq.observacoes,
@@ -78,6 +80,7 @@ def _de_formato_v1(dados):
             "snmp": {k: v for k, v in snmp.items() if k in SNMP_SEM_SENHA} if isinstance(snmp, dict) and snmp else None,
             "notificar": d.get("notificar", True) is not False,
             "rack_id": no.get("parentNode"), "rack_u": d.get("rackU"), "altura_u": d.get("us") if rack else d.get("alturaU"),
+            "rack_x": d.get("rackX"), "rack_largura": d.get("rackLargura"),
             "modelo": None,
         })
     conexoes = [{"id": e["id"], "source": e["source"], "target": e["target"], "label": e.get("label"),
@@ -127,7 +130,16 @@ def _modelo_importado(db, m):
             valores[campo] = None
     if not valores.get("imagem_frente"):
         valores["area_portas"] = None
+    # Files from before 1.4 have no shape: rack-mount, whole width.
+    if valores.get("formato") not in ("rack", "torre"):
+        valores["formato"] = "rack"
+    largura = _inteiro(valores.get("largura_rack"))
+    valores["largura_rack"] = largura if largura and 10 <= largura <= 100 else 100
     return valores
+
+
+def _inteiro(valor):
+    return valor if isinstance(valor, int) and not isinstance(valor, bool) else None
 
 
 def importar_mapa(db, dados, user_id, proteger_config):
@@ -168,6 +180,7 @@ def _preencher_projeto(db, projeto, dados, novo_id, sufixo, ids_modelo, modelos_
             "statusPublico": eq.get("status_publico", True) is not False,
             "rackId": novo_id.get(eq.get("rack_id")) if eq.get("rack_id") else None,
             "rackU": eq.get("rack_u"), "alturaU": eq.get("altura_u"),
+            "rackX": _inteiro(eq.get("rack_x")), "rackLargura": _inteiro(eq.get("rack_largura")),
             "modeloId": ids_modelo.get(eq.get("modelo")),
             "dependeDe": novo_id.get(eq.get("depende_de")) if eq.get("depende_de") else None,
             "mapaDestinoId": _projeto_por_nome(db, eq.get("mapa_destino")),

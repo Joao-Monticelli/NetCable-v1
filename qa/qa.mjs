@@ -214,6 +214,8 @@ const existe = (page, sel, timeout = 6000) => page.waitForSelector(sel, { timeou
 
 async function cenario(nome, fn) {
   if (RAPIDO && fn.lento) return
+  // QA_SO=texto: only the scenarios whose name has it (the first-run setup always runs).
+  if (process.env.QA_SO && !nome.includes(process.env.QA_SO) && !nome.startsWith('Primeiro acesso')) return
   const c = { nome, checks: [], erro: null, prints: [], ms: 0 }
   R.cenarios.push(c)
   const inicio = Date.now()
@@ -427,6 +429,73 @@ async function roteiros() {
     await page.click('.vr-barra button:has-text("Fotos")')
     await ok(await existe(page, '.rack-foto'), 'e liga as fotos de novo')
     await page.click('.seletor-vista button:has-text("Mapa")')
+  })
+
+  await cenario('Servidores torre na bandeja', async ({ page, ok }) => {
+    await restaurarMapa()
+    // A 24U rack with a switch at the top and a shelf (tray) at U3.
+    await api('POST', `/projetos/${PID}/salvar`, { conexoes: [], equipamentos: [
+      { id: 'r1', nome: 'Rack QA', ip: 'Sem IP', tipo: 'Rack', status: 'visual', monitorMode: 'visual', posX: 0, posY: 0, width: 440, height: 720, alturaU: 24 },
+      { id: 'sw', nome: 'Switch QA', ip: '127.0.0.1', tipo: 'Switch Gerenciável', status: 'offline', posX: 0, posY: 0, width: 380, height: 28, rackId: 'r1', rackU: 24, alturaU: 1 },
+      { id: 'bj', nome: 'Bandeja QA', ip: 'Sem IP', tipo: 'Bandeja', status: 'visual', monitorMode: 'visual', posX: 0, posY: 0, width: 380, height: 28, rackId: 'r1', rackU: 3, alturaU: 1 },
+    ] }, TOKEN)
+    await entrar(page); await abrirEditor(page)
+    await ok(await existe(page, '.react-flow__node[data-id="bj"] .bandeja-espaco:has-text("20U")'), 'bandeja marca o espaço livre acima dela (20U)')
+
+    await page.locator('button:has(svg.lucide-settings)').click()
+    await page.click('text=Modelos de equipamento')
+    await page.click('button:has-text("Novo modelo")')
+    await page.fill('input[placeholder="Ex: Grandstream GWN7003"]', 'Dell T610')
+    await page.selectOption('select[aria-label="Tipo do modelo"]', 'Servidor')
+    await page.selectOption('select[aria-label="Formato do modelo"]', 'torre')
+    await ok(await page.inputValue('select[aria-label="Altura do modelo"]') === '10' && await page.inputValue('select[aria-label="Largura do modelo"]') === '50',
+      'formato torre sugere 10U e meia largura')
+    await ok(await existe(page, '.rack-torre .torre'), 'prévia desenha o gabinete torre')
+    await page.click('button:has-text("Salvar modelo")')
+    await page.waitForTimeout(500)
+    const modelo = (await api('GET', '/modelos', null, TOKEN)).find(m => m.nome === 'Dell T610')
+    await ok(modelo?.formato === 'torre' && modelo.largura_rack === 50 && modelo.altura_u === 10, 'modelo torre salvo (10U, metade)')
+    await abrirEditor(page)
+
+    for (const nome of ['T610 A', 'T610 B']) {
+      await page.click('button:has-text("Adicionar")')
+      await page.selectOption('select[aria-label="Modelo"]', String(modelo.id))
+      await page.fill('input[placeholder="Ex: Switch Andar 1"]', nome)
+      await page.check('#semIp')
+      await page.selectOption('select[aria-label="Rack"]', 'r1')
+      const posicao = await page.locator('select[aria-label="Posição"] option:checked').innerText()
+      await ok(/U4–U13/.test(posicao) && /Bandeja QA/.test(posicao), `${nome}: posição sugerida sobre a bandeja (${posicao})`)
+      await page.click('div[style*="z-index: 1000"] button:has-text("Adicionar") >> nth=-1')
+      await page.waitForTimeout(500)
+    }
+    const caixas = await Promise.all(['T610 A', 'T610 B'].map(n => page.locator(`.react-flow__node:has-text("${n}")`).boundingBox()))
+    await ok(caixas.every(Boolean) && Math.abs(caixas[0].y - caixas[1].y) < 2 && caixas[1].x - caixas[0].x > caixas[0].width * 0.9,
+      'as duas torres ficam lado a lado, na mesma altura')
+    await ok(await page.locator('.react-flow__node[data-id="bj"] .bandeja-espaco').count() === 0, 'bandeja cheia não mostra mais espaço livre')
+
+    // Moving the shelf carries the towers standing on it.
+    const rack = await page.locator('.react-flow__node[data-id="r1"]').boundingBox()
+    await arrastar(page, '.react-flow__node[data-id="bj"]', rack.x + rack.width / 2, await yDoU(page, 'r1', 1))
+    await ok(await existe(page, 'text=/levou junto 2 equipamento/'), 'bandeja leva junto as torres ao ser movida')
+    await page.keyboard.press('Control+s')
+    await ok(await existe(page, 'text=Projeto salvo com sucesso!'), 'salvar')
+    const dados = await api('GET', `/projetos/${PID}/dados`, null, TOKEN)
+    const torres = dados.equipamentos.filter(e => e.modelo_id === modelo.id).sort((a, b) => (a.rack_x || 0) - (b.rack_x || 0))
+    await ok(dados.equipamentos.find(e => e.id === 'bj').rack_u === 1 && torres.every(t => t.rack_u === 2), 'bandeja no U1 e torres no U2 depois de salvar')
+    await ok(torres.length === 2 && (torres[0].rack_x || 0) === 0 && torres[1].rack_x === 50 && torres.every(t => t.rack_largura === 50), 'posição lado a lado gravada (0% e 50%)')
+
+    await page.click('.seletor-vista button:has-text("Racks")')
+    await ok(await page.locator('[data-lado="frente"] .rack-torre').count() === 2, 'vista de rack mostra as duas torres na frente')
+    const pos = async (lado, nome) => (await page.locator(`[data-lado="${lado}"] .vr-montado:has-text("${nome}")`).boundingBox()).x
+    await ok(await pos('frente', 'T610 A') < await pos('frente', 'T610 B') && await pos('traseira', 'T610 A') > await pos('traseira', 'T610 B'),
+      'traseira espelhada: quem está à esquerda na frente fica à direita atrás')
+    if (await page.locator('.seletor-vista button:has-text("3D")').count()) {
+      await page.click('.seletor-vista button:has-text("3D")')
+      await ok(await existe(page, '.v3d-tela canvas', 15000), 'sala 3D abre com as torres')
+    }
+    await page.click('.seletor-vista button:has-text("Mapa")')
+    await page.waitForTimeout(400)
+    await ok(await page.locator('.react-flow__node:has-text("T610 B")').count() === 1, 'trocar de vista não duplica o último equipamento adicionado')
   })
 
   const publico = async ({ page, ctx, ok }) => {

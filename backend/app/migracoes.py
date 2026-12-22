@@ -93,6 +93,14 @@ def _m8(conexao):
     ])
 
 
+def _m9(conexao):
+    """Tower servers on rack shelves: the model's shape and width, each device's place across the rack."""
+    _adicionar(conexao, "modelos_equipamento", [
+        ("formato", "VARCHAR NOT NULL DEFAULT 'rack'"), ("largura_rack", "INTEGER NOT NULL DEFAULT 100"),
+    ])
+    _adicionar(conexao, "equipamentos", [("rack_x", "INTEGER"), ("rack_largura", "INTEGER")])
+
+
 MIGRACOES = [
     (1, "colunas de versões anteriores ao sistema de migrações", _m1),
     (2, "uplink dos equipamentos (alertas por dependência)", _m2),
@@ -102,6 +110,7 @@ MIGRACOES = [
     (6, "versão da sessão (encerra logins ao trocar a senha)", _m6),
     (7, "observações dos equipamentos", _m7),
     (8, "fotos da frente e da traseira dos modelos", _m8),
+    (9, "servidores torre em bandejas do rack", _m9),
 ]
 
 

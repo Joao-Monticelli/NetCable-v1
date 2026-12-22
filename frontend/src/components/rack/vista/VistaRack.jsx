@@ -3,9 +3,9 @@
 // inspector and the event log. It is a view of the same map: editing opens the usual windows.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Server, Cable, Boxes, ArrowRightLeft, Plug, Waves, Rows3, Palette, Image } from 'lucide-react'
-import { FrenteEstatica } from '../RackNodes'
+import { FrenteEstatica, EspacoBandeja } from '../RackNodes'
 import { fotoDoModelo, useFotosLigadas, definirFotosLigadas } from '../fotoModelo'
-import { U_PX, TRILHO, RACK_LARGURA, LARGURA_EQUIP, alturaRackPx, ocupados, TIPOS_PASSIVOS } from '../rackUtils'
+import { U_PX, TRILHO, RACK_LARGURA, alturaRackPx, ocupados, TIPOS_PASSIVOS, xDe, larguraDe, xPx, larguraPx, ehBandeja, ehTorre, compartimento, ladoNoRack } from '../rackUtils'
 import { classeStatus } from '../../../utils/mapa'
 import {
   listarRacksOrdenados, equipamentosDoRack, listarCabos, usosDoEquipamento, corDoCabo, CORES_ESTADO, CORES_TIPO,
@@ -36,6 +36,17 @@ function fontesDe(tipo, alturaU) {
 
 function Traseira({ node, modelo, selecionado, fotos }) {
   const d = node.data
+  const LARGURA_EQUIP = larguraPx(larguraDe(node))
+  if (ehBandeja(node)) {
+    return (
+      <div className={`rack-equip rack-bandeja vr-traseira ${selecionado ? 'rack-equip-selecionado' : ''}`} style={{ width: LARGURA_EQUIP, height: d.alturaU * U_PX }} data-dev={node.id}>
+        <span className="rack-orelha"><i /><i /></span>
+        <div className="bandeja-placa"><span className="bandeja-nome">{d.label} · {t('traseira')}</span></div>
+        <span className="rack-orelha"><i /><i /></span>
+      </div>
+    )
+  }
+  const torre = ehTorre(modelo) || larguraDe(node) < 100
   const classe = classeStatus(d)
   const fontes = fontesDe(d.tipo, d.alturaU)
   const foto = fotoDoModelo(modelo, 'traseira', fotos)
@@ -57,11 +68,11 @@ function Traseira({ node, modelo, selecionado, fotos }) {
       </div>
     )
   }
-  const ventoinhas = ['Servidor', 'Storage/NAS', 'Switch Gerenciável', 'Firewall', 'Roteador'].includes(d.tipo) ? Math.min(4, 1 + d.alturaU) : 0
+  const ventoinhas = ['Servidor', 'Storage/NAS', 'Switch Gerenciável', 'Firewall', 'Roteador'].includes(d.tipo) ? Math.min(torre ? 2 : 4, 1 + d.alturaU) : 0
   return (
-    <div className={`rack-equip vr-traseira eq-${classe === 'visual' ? 'passivo' : classe} ${selecionado ? 'rack-equip-selecionado' : ''}`}
+    <div className={`rack-equip vr-traseira eq-${classe === 'visual' ? 'passivo' : classe} ${torre ? 'rack-torre vr-traseira-torre' : ''} ${selecionado ? 'rack-equip-selecionado' : ''}`}
       style={{ width: LARGURA_EQUIP, height: d.alturaU * U_PX }} data-dev={node.id}>
-      <span className="rack-orelha"><i /><i /></span>
+      {!torre && <span className="rack-orelha"><i /><i /></span>}
       <div className="vr-tras-corpo">
         <div className="vr-tras-id">
           <b>{d.label}</b>
@@ -83,7 +94,7 @@ function Traseira({ node, modelo, selecionado, fotos }) {
           <span key={i} className={`vr-fonte ${classe === 'online' ? 'on' : ''}`}><i className="vr-tomada" data-fonte={i} /></span>
         ))}
       </div>
-      <span className="rack-orelha"><i /><i /></span>
+      {!torre && <span className="rack-orelha"><i /><i /></span>}
     </div>
   )
 }
@@ -118,6 +129,8 @@ function Gabinete({ rack, titulo, lado, children }) {
 }
 
 const posicaoTopo = (n, us) => (us - (n.data.rackU + n.data.alturaU - 1)) * U_PX
+// Across the rack: seen from the back, what is on the left at the front is on the right.
+const posicaoEsquerda = (n, traseira = false) => TRILHO + xPx(traseira ? 100 - xDe(n) - larguraDe(n) : xDe(n))
 
 export default function VistaRack({ nodes, edges, modelos, readOnly, projectId, monitor, onEditarNo, onEditarCabo, onMetricas, rackInicial, foco }) {
   useI18n()
@@ -180,7 +193,7 @@ export default function VistaRack({ nodes, edges, modelos, readOnly, projectId, 
 
   // ---- measured positions of ports, power supplies and the cards beside the rack --------
   const [pontos, setPontos] = useState({ portas: new Map(), fontes: [], saidas: [], externos: new Map(), devs: new Map() })
-  const estrutura = JSON.stringify([rack?.id, prefs.lados, fotos, montados.map(n => { const m = modelos.get(n.data.modeloId); return [n.id, n.data.rackU, n.data.alturaU, n.data.modeloId, n.data.tipo, m?.imagem_frente, m?.area_portas?.join()] }), externos.map(n => n.id), escala])
+  const estrutura = JSON.stringify([rack?.id, prefs.lados, fotos, montados.map(n => { const m = modelos.get(n.data.modeloId); return [n.id, n.data.rackU, n.data.alturaU, xDe(n), larguraDe(n), n.data.modeloId, n.data.tipo, m?.imagem_frente, m?.area_portas?.join()] }), externos.map(n => n.id), escala])
   const medir = useCallback(() => {
     const raiz = cena.current
     if (!raiz) return
@@ -275,6 +288,8 @@ export default function VistaRack({ nodes, edges, modelos, readOnly, projectId, 
   }
 
   const livres = rack.data.us - ocupados(nodes, rack.id).size
+  // Open space above each tray (where a tower can still stand).
+  const espacos = montados.filter(ehBandeja).map(b => ({ id: b.id, ...compartimento(nodes, rack, b, modelos) }))
   const temFotos = montados.some(n => { const m = modelos.get(n.data.modeloId); return m && (m.imagem_frente || m.imagem_traseira) })
 
   return (
@@ -320,13 +335,18 @@ export default function VistaRack({ nodes, edges, modelos, readOnly, projectId, 
               {comFrente && (
                 <div style={{ position: 'absolute', left: xFrente, top: 0 }}>
                   <Gabinete rack={rack} titulo={t('FRENTE')} lado="frente">
+                    {espacos.map(c => (
+                      <div key={c.id} className="vr-espaco" style={{ top: (rack.data.us - c.base + 1) * U_PX, left: TRILHO + xPx(c.x), width: larguraPx(c.w) }}>
+                        <EspacoBandeja altura={c.altura} livre={c.livre} largura={c.w} />
+                      </div>
+                    ))}
                     {montados.map(n => (
                       <div key={n.id} className="vr-montado" data-dev={n.id}
-                        style={{ top: posicaoTopo(n, rack.data.us), left: TRILHO }}
+                        style={{ top: posicaoTopo(n, rack.data.us), left: posicaoEsquerda(n) }}
                         onMouseEnter={() => setHoverId(n.id)} onMouseLeave={() => setHoverId(null)}
                         onClick={(e) => { e.stopPropagation(); setSelecao({ tipo: 'no', id: n.id }) }}>
                         <FrenteEstatica data={n.data} modelo={modelos.get(n.data.modeloId)} usos={usosDoEquipamento(n.id, cabos, modelos)}
-                          largura={LARGURA_EQUIP} selecionado={noSelecionado?.id === n.id} fotos={fotos}
+                          largura={larguraPx(larguraDe(n))} selecionado={noSelecionado?.id === n.id} fotos={fotos}
                           className={destacado && destacado !== n.id && !cabosDoRack.some(c => caboLigado(c) && (c.a.node.id === n.id || c.b.node.id === n.id)) ? 'vr-apagado' : ''} />
                       </div>
                     ))}
@@ -337,7 +357,7 @@ export default function VistaRack({ nodes, edges, modelos, readOnly, projectId, 
                 <div style={{ position: 'absolute', left: xTraseira, top: 0 }}>
                   <Gabinete rack={rack} titulo={t('TRASEIRA')} lado="traseira">
                     {montados.map(n => (
-                      <div key={n.id} className="vr-montado" style={{ top: posicaoTopo(n, rack.data.us), left: TRILHO }}
+                      <div key={n.id} className="vr-montado" style={{ top: posicaoTopo(n, rack.data.us), left: posicaoEsquerda(n, true) }}
                         onMouseEnter={() => setHoverId(n.id)} onMouseLeave={() => setHoverId(null)}
                         onClick={(e) => { e.stopPropagation(); setSelecao({ tipo: 'no', id: n.id }) }}>
                         <Traseira node={n} modelo={modelos.get(n.data.modeloId)} selecionado={noSelecionado?.id === n.id} fotos={fotos} />
@@ -407,7 +427,7 @@ export default function VistaRack({ nodes, edges, modelos, readOnly, projectId, 
                 <button key={n.id} className={`vr-item ${noSelecionado?.id === n.id ? 'ativo' : ''}`} onClick={() => setSelecao({ tipo: 'no', id: n.id })}
                   onMouseEnter={() => setHoverId(n.id)} onMouseLeave={() => setHoverId(null)}>
                   <PontoStatus data={n.data} /> <span className="vr-item-nome">{n.data.label}</span>
-                  <small>U{n.data.rackU}{n.data.alturaU > 1 ? `-${n.data.rackU + n.data.alturaU - 1}` : ''}</small>
+                  <small>U{n.data.rackU}{n.data.alturaU > 1 ? `-${n.data.rackU + n.data.alturaU - 1}` : ''}{larguraDe(n) < 100 ? ` · ${ladoNoRack(n.data)}` : ''}</small>
                 </button>
               ))}
               {abaInventario === 'cabos' && cabosDoRack.map(c => (

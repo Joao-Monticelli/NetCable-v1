@@ -30,5 +30,6 @@ The process exits with code 1 if it finds problems (useful in CI).
 | `QA_BROWSER` | Browser: `msedge` (default on Windows), `chrome`, or empty for Playwright's Chromium (`npx playwright install chromium`) |
 | `QA_VER=1` | Opens a visible browser so you can watch the robot |
 | `QA_API_PORT`, `QA_WEB_PORT`, `QA_SMTP_PORT` | Change the ports of the test instance |
+| `QA_SO=<text>` | Runs only the scenarios whose name contains the text (e.g. `QA_SO=torre`) |
 
 In Claude Code, the `/qa-diario` command runs the robot and summarizes the report.

@@ -31,7 +31,7 @@ export function equipamentosParaNodes(equipamentos) {
       observacoes: eq.observacoes || '',
       ...dadosDeAlerta(eq, nomePorId),
     },
-    _rack: { id: eq.rack_id, u: eq.rack_u, altura: eq.altura_u },
+    _rack: { id: eq.rack_id, u: eq.rack_u, altura: eq.altura_u, x: eq.rack_x || 0, largura: eq.rack_largura || 100 },
   }))
   const racks = new Map()
   for (const n of base) {
@@ -40,7 +40,7 @@ export function equipamentosParaNodes(equipamentos) {
   const nodes = base.map(({ _rack, ...n }) => {
     if (racks.has(n.id)) return racks.get(n.id)
     const rack = _rack.id && racks.get(_rack.id)
-    if (rack && _rack.u && _rack.altura) return noMontado(n, rack, _rack.u, _rack.altura)
+    if (rack && _rack.u && _rack.altura) return noMontado(n, rack, _rack.u, _rack.altura, _rack.x, _rack.largura)
     return n
   })
   return normalizarRacks(nodes)
@@ -100,6 +100,9 @@ export function nodeParaEquipamento(node) {
     rackId: node.parentNode || null,
     rackU: node.parentNode ? node.data.rackU : null,
     alturaU: rack ? node.data.us : (node.parentNode ? node.data.alturaU : null),
+    // Across the rack: only for devices narrower than it (towers side by side on a shelf).
+    rackX: node.parentNode && node.data.rackLargura < 100 ? node.data.rackX || 0 : null,
+    rackLargura: node.parentNode && node.data.rackLargura < 100 ? node.data.rackLargura : null,
     modeloId: rack ? null : (node.data.modeloId || null),
     dependeDe: rack ? null : (node.data.dependeDe || null),
     mapaDestinoId: node.data.mapaDestinoId || null,

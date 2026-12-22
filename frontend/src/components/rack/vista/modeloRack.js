@@ -92,7 +92,7 @@ export function transicoesDoHistorico(historico) {
 // and not every 5 s when the status poll brings new latencies.
 export function assinaturaEstrutura(nodes, edges) {
   return JSON.stringify([
-    nodes.map(n => [n.id, n.type, n.parentNode || null, n.data.rackU || null, n.data.alturaU || null, n.data.us || null,
+    nodes.map(n => [n.id, n.type, n.parentNode || null, n.data.rackU || null, n.data.alturaU || null, n.data.rackX || null, n.data.rackLargura || null, n.data.us || null,
       n.data.label, n.data.tipo, n.data.modeloId || null, Math.round(n.position.x), Math.round(n.position.y)]),
     edges.map(e => [e.id, e.source, e.target, e.sourceHandle || null, e.targetHandle || null]),
   ])

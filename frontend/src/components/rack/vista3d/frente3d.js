@@ -1,6 +1,6 @@
 // Front panel of a device drawn on a canvas (used as the texture of the 3D box).
 // Returns where each port was drawn (0..1 of the panel), so cables plug into the right spot.
-import { portasDoEquipamento } from '../rackUtils'
+import { portasDoEquipamento, ehTorre } from '../rackUtils'
 import { portasNaFoto } from '../fotoModelo'
 import { classeStatus } from '../../../utils/mapa'
 
@@ -29,20 +29,22 @@ function retArredondado(ctx, x, y, w, h, r) {
 }
 
 // foto: { img, area } when the model has a loaded front photo (see fotoModelo).
-export function desenharFrente(canvas, data, modelo, usos, foto = null) {
+// largura: share of the rack width (%); a narrower face keeps its proportions.
+export function desenharFrente(canvas, data, modelo, usos, foto = null, largura = 100) {
   const alturaU = data.alturaU || 1
-  const W = LARGURA_TEXTURA, H = PX_POR_U * alturaU
+  const W = LARGURA_TEXTURA, H = Math.round(PX_POR_U * alturaU * 100 / largura)
   canvas.width = W; canvas.height = H
   const ctx = canvas.getContext('2d')
   if (foto?.img) return desenharFrenteFoto(ctx, W, H, data, modelo, usos, foto)
+  if (ehTorre(modelo)) return desenharTorre(ctx, W, H, data, modelo, usos)
   const [c1, c2] = corDoPainel(data.tipo)
   const g = ctx.createLinearGradient(0, 0, 0, H)
   g.addColorStop(0, c1); g.addColorStop(1, c2)
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, H)
-  // Ears with screws.
+  // Ears with screws (only gear screwed to the rails has them).
   ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(0, 0, 34, H); ctx.fillRect(W - 34, 0, 34, H)
   ctx.fillStyle = '#cbd5e1'
-  for (const x of [17, W - 17]) for (let i = 0; i < alturaU; i++) {
+  for (const x of largura < 100 ? [] : [17, W - 17]) for (let i = 0; i < alturaU; i++) {
     ctx.beginPath(); ctx.arc(x, PX_POR_U * i + PX_POR_U / 2, 6, 0, Math.PI * 2); ctx.fill()
   }
   ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.lineWidth = 2; ctx.strokeRect(1, 1, W - 2, H - 2)
@@ -148,6 +150,63 @@ export function desenharFrente(canvas, data, modelo, usos, foto = null) {
   ctx.fillStyle = '#0b0f17'; ctx.beginPath(); ctx.arc(W - 70, H / 2, 10, 0, Math.PI * 2); ctx.fill()
   ctx.fillStyle = CORES_LED[status]; ctx.beginPath(); ctx.arc(W - 70, H / 2, 6, 0, Math.PI * 2); ctx.fill()
   return { portas, led: { u: (W - 70) / W, v: 0.5 } }
+}
+
+// Tower case (e.g. a Dell T610 standing on a shelf): name at the top, drive bays, the grille,
+// the front ports (if any) near the bottom and the power button.
+function desenharTorre(ctx, W, H, data, modelo, usos) {
+  const g = ctx.createLinearGradient(0, 0, W, 0)
+  g.addColorStop(0, '#1b2029'); g.addColorStop(0.15, '#2d3543'); g.addColorStop(0.85, '#2d3543'); g.addColorStop(1, '#1b2029')
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H)
+  ctx.strokeStyle = 'rgba(255,255,255,.14)'; ctx.lineWidth = 6; ctx.strokeRect(3, 3, W - 6, H - 6)
+  const status = classeStatus(data)
+  const online = status === 'online'
+  const m = W * 0.07
+
+  // Name tag.
+  ctx.fillStyle = 'rgba(0,0,0,.32)'; retArredondado(ctx, m, m, W - 2 * m, 150, 14); ctx.fill()
+  ctx.fillStyle = '#e5e7eb'; ctx.textBaseline = 'middle'; ctx.font = '700 58px "Segoe UI", Arial, sans-serif'
+  ctx.fillText(cortar(ctx, data.label || '', W - 2 * m - 150), m + 30, m + 52)
+  ctx.font = '500 38px Consolas, monospace'; ctx.fillStyle = '#94a3b8'
+  ctx.fillText(cortar(ctx, data.status === 'visual' ? (modelo?.nome || data.tipo || '') : (data.ip || ''), W - 2 * m - 150), m + 30, m + 108)
+  const led = { x: W - m - 60, y: m + 75 }
+  ctx.fillStyle = '#0b0f17'; ctx.beginPath(); ctx.arc(led.x, led.y, 26, 0, Math.PI * 2); ctx.fill()
+  ctx.fillStyle = CORES_LED[status]; ctx.beginPath(); ctx.arc(led.x, led.y, 16, 0, Math.PI * 2); ctx.fill()
+
+  // Drive bays.
+  let y = m + 190
+  for (let i = 0; i < 2 && y + 90 < H * 0.45; i++, y += 110) {
+    ctx.fillStyle = '#0b0f17'; ctx.fillRect(m, y, W - 2 * m, 90)
+    ctx.strokeStyle = '#4b5563'; ctx.lineWidth = 4; ctx.strokeRect(m, y, W - 2 * m, 90)
+    ctx.fillStyle = '#4b5563'; ctx.fillRect(W - m - 90, y + 40, 60, 10)
+  }
+
+  // Ports near the bottom, then the power button.
+  const info = portasDoEquipamento(data, modelo)
+  const portas = []
+  const total = info.rj45 + info.sfp
+  const yPortas = H - m - 190
+  if (total) {
+    const passo = Math.min(120, (W - 2 * m) / total)
+    const x0 = (W - passo * total) / 2
+    for (let i = 0; i < total; i++) {
+      const sfp = i >= info.rj45
+      const id = sfp ? `s:${i - info.rj45 + 1}` : `p:${i + 1}`
+      const px = x0 + i * passo + 8, pw = passo - 16, ph = 70
+      ctx.fillStyle = '#05070a'; ctx.fillRect(px, yPortas, pw, ph)
+      ctx.strokeStyle = usos.has(id) ? (sfp ? '#facc15' : '#60a5fa') : '#6b7280'; ctx.lineWidth = 5; ctx.strokeRect(px, yPortas, pw, ph)
+      if (online && usos.has(id)) { ctx.fillStyle = '#22c55e'; ctx.fillRect(px + 6, yPortas - 14, 18, 8) }
+      portas.push({ id, u: (px + pw / 2) / W, v: (yPortas + ph / 2) / H })
+    }
+  }
+  const topoGrade = Math.min(y + 20, H * 0.5), fimGrade = (total ? yPortas : H - m - 110) - 30
+  ctx.fillStyle = 'rgba(0,0,0,.55)'
+  for (let gy = topoGrade; gy < fimGrade; gy += 26) for (let gx = m + 13; gx < W - m; gx += 26) {
+    ctx.beginPath(); ctx.arc(gx, gy, 7, 0, Math.PI * 2); ctx.fill()
+  }
+  ctx.strokeStyle = online ? '#60a5fa' : '#9ca3af'; ctx.lineWidth = 6
+  ctx.beginPath(); ctx.arc(W / 2, H - m - 50, 30, 0, Math.PI * 2); ctx.stroke()
+  return { portas, led: { u: led.x / W, v: led.y / H } }
 }
 
 // The model's photo fills the face; the ports in use are outlined where the rack view puts

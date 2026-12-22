@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { X, Plus, Server, Wifi, Shield, Monitor, Activity, CheckCircle, XCircle, Network, Bell, BellOff } from 'lucide-react'
 import { api } from '../../services/api'
-import { TIPOS, TIPOS_PASSIVOS, TAMANHOS_RACK, ALTURAS_EQUIP, alturaPadrao, cabe, primeiraPosicaoLivre } from '../rack/rackUtils'
+import { TIPOS, TIPOS_PASSIVOS, TAMANHOS_RACK, alturaPadrao } from '../rack/rackUtils'
+import { useMontagem, CamposMontagem } from '../rack/MontagemRack'
 import { t, useI18n } from '../../i18n'
 
 const resumoModelo = (m) => [m.portas_rj45 && `${m.portas_rj45}× RJ45`, m.portas_sfp && `${m.portas_sfp}× SFP`].filter(Boolean).join(' + ') || t('sem portas')
-const faixaU = (u, a) => a > 1 ? `U${u}–U${u + a - 1}` : `U${u}`
 
 export default function AddEquipmentModal({ onClose, onAdd, onAddNeighbors, nodes = [], modelos = [], projetoAtual = null }) {
   useI18n()
@@ -39,16 +39,8 @@ export default function AddEquipmentModal({ onClose, onAdd, onAddNeighbors, node
 
   // Montagem em rack já existente no mapa
   const racks = nodes.filter(n => n.type === 'rack')
-  const [rackId, setRackId] = useState('')
-  const [alturaU, setAlturaU] = useState(1)
-  const [rackU, setRackU] = useState(null)
-  const rack = racks.find(r => r.id === rackId)
-  const posicoes = useMemo(() => {
-    if (!rack) return []
-    const lista = []
-    for (let u = rack.data.us - alturaU + 1; u >= 1; u--) if (cabe(nodes, rack, u, alturaU)) lista.push(u)
-    return lista
-  }, [rack, alturaU, nodes])
+  const montagem = useMontagem({ nodes, racks, inicial: { alturaU: 1 } })
+  const { rack, rackId, alturaU } = montagem
 
   const escolherModelo = (id) => {
     setModeloId(id)
@@ -56,27 +48,16 @@ export default function AddEquipmentModal({ onClose, onAdd, onAddNeighbors, node
     if (!m) return
     setTipo(m.tipo)
     if (TIPOS_PASSIVOS.includes(m.tipo)) setSemIp(true)
-    setAlturaU(m.altura_u)
-    if (rack) setRackU(primeiraPosicaoLivre(nodes, rack, m.altura_u))
+    montagem.escolherTamanho(m.altura_u, m.largura_rack || 100)
   }
 
   const escolherTipo = (tp) => {
     setModeloId('')
     setTipo(tp)
     if (TIPOS_PASSIVOS.includes(tp)) setSemIp(true)
-    const a = alturaPadrao(tp)
-    setAlturaU(a)
-    if (rack) setRackU(primeiraPosicaoLivre(nodes, rack, a))
+    montagem.escolherTamanho(alturaPadrao(tp), 100)
   }
-  const escolherRack = (id) => {
-    setRackId(id)
-    const r = racks.find(x => x.id === id)
-    setRackU(r ? primeiraPosicaoLivre(nodes, r, alturaU) : null)
-  }
-  const escolherAltura = (a) => {
-    setAlturaU(a)
-    if (rack) setRackU(primeiraPosicaoLivre(nodes, rack, a))
-  }
+  const escolherRack = montagem.escolherRack
   const [novoTipo, setNovoTipo] = useState('')
   const [mostrarNovoTipo, setMostrarNovoTipo] = useState(false)
 
@@ -159,7 +140,7 @@ export default function AddEquipmentModal({ onClose, onAdd, onAddNeighbors, node
       onAdd({ nome, ip: 'Sem IP', tipo: 'Atalho de mapa', status: 'visual', monitorMode: 'visual', snmpConfig: null, notificar: false, mapaDestinoId: Number(destino) })
       return
     }
-    if (rack && !rackU) { alert(t('Não há {u}U livres no rack {rack}.', { u: alturaU, rack: rack.data.label })); return }
+    if (rack && !montagem.valida) { alert(t('Não há {u}U livres no rack {rack}.', { u: alturaU, rack: rack.data.label })); return }
     if (!semIp && !ip) { alert(t('Preencha o IP ou marque Sem IP.')); return }
 
     let finalStatus = 'offline'
@@ -187,7 +168,7 @@ export default function AddEquipmentModal({ onClose, onAdd, onAddNeighbors, node
     }
     
     onAdd({ nome, ip: semIp ? 'Sem IP' : ip, tipo, status: finalStatus, pingTime: finalPingTime, monitorMode: semIp ? 'visual' : monitorMode, snmpConfig: semIp ? null : configMonitor(), notificar, modeloId: modelo ? modelo.id : null,
-      rackId: rack ? rack.id : null, rackU: rack ? rackU : null, alturaU: rack ? alturaU : null })
+      ...montagem.dados() })
   }
 
   const handleAddTipo = () => {
@@ -358,17 +339,9 @@ export default function AddEquipmentModal({ onClose, onAdd, onAddNeighbors, node
                 <option value="">{t('Não montar (solto no mapa)')}</option>
                 {racks.map(r => <option key={r.id} value={r.id}>{r.data.label} ({r.data.us}U)</option>)}
               </select>
-              {rack && (
-                <div style={{ display: 'flex', gap: '8px' }}>
-                  <select aria-label={t('Altura')} value={alturaU} disabled={!!modelo} onChange={(e) => escolherAltura(Number(e.target.value))} style={{ opacity: modelo ? 0.6 : 1, flex: 1, padding: '9px', borderRadius: '6px', border: '1px solid #334155', backgroundColor: '#1e293b', color: 'white' }}>
-                    {ALTURAS_EQUIP.filter(a => a <= rack.data.us).map(a => <option key={a} value={a}>{a}U</option>)}
-                  </select>
-                  <select aria-label={t('Posição')} value={rackU || ''} onChange={(e) => setRackU(Number(e.target.value))} style={{ flex: 2, padding: '9px', borderRadius: '6px', border: '1px solid #334155', backgroundColor: '#1e293b', color: 'white' }}>
-                    {!posicoes.length && <option value="">{t('Sem espaço para {u}U', { u: alturaU })}</option>}
-                    {posicoes.map(u => <option key={u} value={u}>{faixaU(u, alturaU)}</option>)}
-                  </select>
-                </div>
-              )}
+              <CamposMontagem m={montagem} modelo={modelo}
+                estilo={{ width: '100%', marginTop: '4px', padding: '9px', borderRadius: '6px', border: '1px solid #334155', backgroundColor: '#1e293b', color: 'white' }}
+                rotulo={{ display: 'block', fontSize: '12px', color: '#94a3b8' }} />
             </div>
           )}
           </>}

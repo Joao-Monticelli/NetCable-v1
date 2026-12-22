@@ -23,6 +23,7 @@ Roda em **um único container Docker** em qualquer lugar: mini PC, VM, NAS, Rasp
 - 🗺️ **Mapa visual** — arrastar e soltar, cabos com rótulo, busca (`Ctrl+K`) e destaque ao passar o mouse.
 - 🧭 **Atalhos entre mapas** — monte um mapa geral (matriz → filiais → datacenter); cada atalho mostra ao vivo quantos equipamentos estão online/offline no mapa dele, fica vermelho quando algo cai lá e abre com duplo clique.
 - 🗄️ **Racks realistas** — de 4U a 48U; switches, servidores, NAS, patch panels, nobreaks… encaixando por U. Ao diminuir o rack, os equipamentos montados acompanham.
+- 🖥️ **Servidores torre em bandejas** — monte uma bandeja e coloque gabinetes torre sobre ela (ex.: dois Dell T610 lado a lado); arraste-os para os lados, e mover a bandeja leva os servidores junto.
 - 🧰 **Vista de rack** — um rack por vez, frente e traseira lado a lado, os cabos desenhados entre as portas reais (pendurados ou organizados), inventário, inspetor com todas as portas e log de eventos.
 - 🧊 **Sala 3D (opcional)** — os racks do mapa numa sala em 3D, com equipamentos, cabos e status ao vivo; pode ser desligada por navegador.
 - 📝 **Observações por equipamento** — anotações livres que só aparecem ao editar o equipamento (nunca nas páginas públicas).
@@ -74,7 +75,7 @@ Enquanto essa conta não existe, quem abrir a página primeiro vira administrado
 container (ou defina `ADMIN_USER` / `ADMIN_PASSWORD`). Veja [Rodando em produção](#rodando-em-produção).
 
 Imagens para **amd64** e **arm64** (Raspberry Pi 4/5). Para atualizar de forma controlada, fixe uma versão:
-`ghcr.io/joao-monticelli/netcable:1.3.0`.
+`ghcr.io/joao-monticelli/netcable:1.4.0`.
 
 **TrueNAS SCALE:** Apps → Discover Apps → Custom App → *Install via YAML* e cole o [`install/trueNAS.yml`](install/trueNAS.yml)
 (ajuste o caminho do pool). Passo a passo no [INSTALL.md](INSTALL.md).
@@ -91,7 +92,7 @@ ambiente estão na tabela do [README em inglês](README.md#configuration) e come
   e não exponha a porta 8080 para a internet. Defina `FORWARDED_ALLOW_IPS` com o endereço do proxy (ou `*` se só o proxy alcança o container);
   senão todo login parece vir do proxy e o limite de tentativas por IP vale para todo mundo ao mesmo tempo.
 - **Guarde uma cópia do `data/secret.key`** separada dos backups (veja [Backup e restauração](#backup-e-restauração)).
-- **Fixe uma versão** (`ghcr.io/joao-monticelli/netcable:1.3.0`) e atualize quando quiser.
+- **Fixe uma versão** (`ghcr.io/joao-monticelli/netcable:1.4.0`) e atualize quando quiser.
 - **Ative o 2FA** nas contas de administrador (Meu perfil).
 - O login dura `SESSION_HOURS` (24 h). Trocar a senha encerra as outras sessões do usuário; o mesmo vale quando o admin
   redefine a senha, desativa a conta ou remove o 2FA dela.
@@ -132,6 +133,25 @@ algum modelo tem foto.
 Cada foto é guardada uma vez só e servida em `/api/fotos/<sha256 da imagem>` com cache permanente, então um mapa na TV
 (atualizado a cada 10 s) baixa a foto uma única vez. Esse endereço funciona sem login, como o link público do mapa: não dá
 para adivinhá-lo sem ter a própria imagem. A exportação de mapas e os backups levam as fotos dentro do arquivo.
+
+### Servidores torre numa bandeja
+
+Nem todo servidor é parafusado nos trilhos: um gabinete torre como o **Dell T610** fica em cima de uma **bandeja** (uma chapa
+parafusada no rack como um equipamento de gaveta). O NetCable desenha do mesmo jeito:
+
+1. Adicione ao rack um equipamento do tipo **Bandeja** (1U por padrão). O espaço livre acima dela aparece marcado no mapa
+   (*20U sobre a bandeja*) enquanto você edita.
+2. Em ⚙️ → *Modelos de equipamento*, crie a torre com **Formato: Torre / gabinete** e escolha a **altura em U** que ela ocupa
+   em pé (uns 10U para um T610) e a **largura no rack**: inteira, metade (2 lado a lado), um terço ou um quarto.
+3. Adicione os servidores com esse modelo: a lista de posições mostra primeiro os lugares **sobre a bandeja**
+   (*U4–U13 · à esquerda · sobre Bandeja 1*). No mapa, arraste a torre **para os lados**; ela encosta nas laterais do rack e
+   na vizinha, e cai sobre a bandeja quando solta perto dela.
+
+Arrastar a bandeja leva junto as torres que estão sobre ela (se todas couberem no lugar novo). Dois equipamentos podem dividir
+o mesmo U desde que não se sobreponham na largura; o servidor confere isso a cada gravação. Na vista de rack a traseira é
+espelhada (a torre da esquerda na frente fica à direita atrás), e a sala 3D mostra a bandeja e os gabinetes com a
+profundidade. A opção de *largura* serve também para equipamentos de rack que ocupam só metade, como um roteador pequeno numa
+bandeja.
 
 A vista 3D roda no **navegador** (WebGL), não no servidor: não pesa nada no contêiner do NetCable. O three.js só é baixado
 quando alguém abre a vista 3D, ela some quando o navegador não tem WebGL e pode ser desligada por navegador em
@@ -319,7 +339,7 @@ Antes de qualquer atualização do banco, uma cópia é salva automaticamente em
 docker compose pull && docker compose up -d
 ```
 
-Dá para pular várias versões de uma vez (ex.: 1.0 → 1.3): mapas, usuários, histórico e configurações ficam na pasta de
+Dá para pular várias versões de uma vez (ex.: 1.0 → 1.4): mapas, usuários, histórico e configurações ficam na pasta de
 dados, que a imagem nova continua usando. Ao iniciar, o NetCable atualiza o banco sozinho:
 
 1. Se houver algo a mudar, primeiro salva uma cópia do banco, intocada, em `data/backups/pre-migracao-v<N>-<data>.db`.
@@ -332,7 +352,7 @@ Cada versão é testada contra bancos criados pelas próprias versões anteriore
 senhas SNMP, histórico): depois da atualização todas as linhas precisam estar lá e as senhas antigas precisam continuar
 valendo.
 
-**Tags da imagem.** `:latest` é sempre a última **versão lançada**; `:1.3.0` (ou `:1.3`) fica nessa versão até você
+**Tags da imagem.** `:latest` é sempre a última **versão lançada**; `:1.4.0` (ou `:1.4`) fica nessa versão até você
 trocar; `:edge` acompanha o desenvolvimento e não é para produção.
 
 **Voltar para a versão anterior:** pare o container e rode a tag anterior (ex.: `:1.2.0`). Normalmente ela sobe no banco

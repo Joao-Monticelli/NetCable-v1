@@ -115,6 +115,7 @@ class EquipamentoCreate(BaseModel):
     notificar: bool = True
     statusPublico: bool = True
     rackId: Optional[str] = None; rackU: Optional[int] = None; alturaU: Optional[int] = None
+    rackX: Optional[int] = None; rackLargura: Optional[int] = None
     modeloId: Optional[int] = None
     dependeDe: Optional[str] = None
     mapaDestinoId: Optional[int] = None
@@ -182,6 +183,7 @@ class EquipamentoBase(BaseModel):
     notificar: bool = True
     status_publico: bool = True
     rack_id: Optional[str] = None; rack_u: Optional[int] = None; altura_u: Optional[int] = None
+    rack_x: Optional[int] = None; rack_largura: Optional[int] = None
     modelo_id: Optional[int] = None
     depende_de: Optional[str] = None
     mapa_destino_id: Optional[int] = None
@@ -206,6 +208,7 @@ class ModeloBase(BaseModel):
     altura_u: int; portas_rj45: int; portas_sfp: int; prefixo_porta: str = ""
     imagem_frente: Optional[str] = None; imagem_traseira: Optional[str] = None
     area_portas: Optional[List[float]] = None  # [x, y, w, h] in % of the front photo
+    formato: str = "rack"; largura_rack: int = 100
     model_config = ConfigDict(from_attributes=True)
 
     @field_validator("imagem_frente", "imagem_traseira", mode="before")
@@ -235,7 +238,7 @@ def _obter_dados_projeto(projeto_id: int, db: Session, projeto, publico: bool = 
     extras = _estado_alertas(db, projeto_id, projeto.equipamentos)
     equipamentos = []
     for equipamento in projeto.equipamentos:
-        item = {column: getattr(equipamento, column) for column in ('id', 'nome', 'ip', 'tipo', 'status', 'ping_time', 'pos_x', 'pos_y', 'width', 'height', 'monitor_mode', 'notificar', 'status_publico', 'rack_id', 'rack_u', 'altura_u', 'modelo_id', 'depende_de', 'mapa_destino_id')}
+        item = {column: getattr(equipamento, column) for column in ('id', 'nome', 'ip', 'tipo', 'status', 'ping_time', 'pos_x', 'pos_y', 'width', 'height', 'monitor_mode', 'notificar', 'status_publico', 'rack_id', 'rack_u', 'altura_u', 'rack_x', 'rack_largura', 'modelo_id', 'depende_de', 'mapa_destino_id')}
         item['observacoes'] = None if publico else equipamento.observacoes
         item.update(extras["por_equipamento"].get(equipamento.id, {}))
         config = abrir_config(equipamento.monitor_config)
@@ -267,6 +270,12 @@ class ModeloIn(BaseModel):
     imagem_frente: Optional[str] = None
     imagem_traseira: Optional[str] = None
     area_portas: Optional[List[float]] = None
+    formato: str = "rack"
+    largura_rack: int = 100
+
+
+FORMATOS = ("rack", "torre")
+ALTURA_MAX = {"rack": 8, "torre": 20}  # a tower stands on a shelf: a Dell T610 upright is about 10U
 
 
 def _validar_modelo(dados: ModeloIn, db: Session):
@@ -275,8 +284,12 @@ def _validar_modelo(dados: ModeloIn, db: Session):
         raise HTTPException(status_code=400, detail="O nome do modelo precisa ter de 2 a 60 caracteres.")
     if dados.tipo == "Rack":
         raise HTTPException(status_code=400, detail="Rack não é um modelo de equipamento.")
-    if not 1 <= dados.altura_u <= 8:
-        raise HTTPException(status_code=400, detail="Altura deve ser de 1U a 8U.")
+    if dados.formato not in FORMATOS:
+        raise HTTPException(status_code=400, detail="Formato inválido.")
+    if not 1 <= dados.altura_u <= ALTURA_MAX[dados.formato]:
+        raise HTTPException(status_code=400, detail=f"Altura deve ser de 1U a {ALTURA_MAX[dados.formato]}U.")
+    if not 10 <= dados.largura_rack <= 100:
+        raise HTTPException(status_code=400, detail="Largura deve ser de 10% a 100% do rack.")
     # Cabem até 2 fileiras de 24 portas RJ45 por U na frente desenhada.
     if not 0 <= dados.portas_rj45 <= 48 * dados.altura_u:
         raise HTTPException(status_code=400, detail=f"Para {dados.altura_u}U, use de 0 a {48 * dados.altura_u} portas RJ45.")

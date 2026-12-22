@@ -3,13 +3,18 @@
 import { useRef, useState } from 'react'
 import { ImagePlus, Trash2, Loader2, Crop } from 'lucide-react'
 import toast from 'react-hot-toast'
-import { U_PX } from './rackUtils'
+import { U_PX, larguraPx } from './rackUtils'
 import { prepararFoto, AREA_PADRAO, urlDaFoto } from './fotoModelo'
 import { t, useI18n } from '../../i18n'
 
 const LARGURA = 380 // same width as the front in the rack, so what is drawn here is what the rack shows
 
-function Envio({ rotulo, imagem: valor, altura, onChange }) {
+// Size of the photo slots: rack-mount fronts as wide as the rack; a tower keeps its own shape.
+const tamanhoMiniatura = (altura, largura, k) => largura < 100
+  ? { width: larguraPx(largura) * k, height: altura * U_PX * k }
+  : { height: Math.max(24, altura * U_PX * 0.55) }
+
+function Envio({ rotulo, imagem: valor, altura, largura = 100, onChange }) {
   const imagem = urlDaFoto(valor)
   const entrada = useRef(null)
   const [lendo, setLendo] = useState(false)
@@ -29,8 +34,8 @@ function Envio({ rotulo, imagem: valor, altura, onChange }) {
       }}>
       <span className="fm-rotulo">{rotulo}</span>
       {imagem
-        ? <div className="fm-miniatura" style={{ backgroundImage: `url("${imagem}")`, height: Math.max(24, altura * U_PX * 0.55) }} />
-        : <div className="fm-miniatura fm-vazia" style={{ height: Math.max(24, altura * U_PX * 0.55) }}>{t('Arraste ou cole (Ctrl+V) uma imagem')}</div>}
+        ? <div className="fm-miniatura" style={{ backgroundImage: `url("${imagem}")`, ...tamanhoMiniatura(altura, largura, 0.55) }} />
+        : <div className="fm-miniatura fm-vazia" style={tamanhoMiniatura(altura, largura, 0.55)}>{t('Arraste ou cole (Ctrl+V) uma imagem')}</div>}
       <div className="fm-acoes">
         <button type="button" className="fm-botao" onClick={() => entrada.current?.click()} disabled={lendo}>
           {lendo ? <Loader2 size={13} className="spin" /> : <ImagePlus size={13} />} {imagem ? t('Trocar') : t('Escolher imagem')}
@@ -44,7 +49,7 @@ function Envio({ rotulo, imagem: valor, altura, onChange }) {
 }
 
 // Drag on the photo to draw the ports box.
-function AreaPortas({ imagem, altura, area, onChange }) {
+function AreaPortas({ imagem, altura, largura = 100, area, onChange }) {
   const caixa = useRef(null)
   const [arrasto, setArrasto] = useState(null)
   const atual = arrasto || area || AREA_PADRAO
@@ -74,7 +79,7 @@ function AreaPortas({ imagem, altura, area, onChange }) {
   return (
     <div className="fm-area">
       <span className="fm-rotulo"><Crop size={12} /> {t('Onde ficam as portas na foto')}</span>
-      <div ref={caixa} className="fm-area-foto" style={{ width: LARGURA, height: altura * U_PX * 2, backgroundImage: `url("${urlDaFoto(imagem)}")` }}
+      <div ref={caixa} className="fm-area-foto" style={{ ...(largura < 100 ? tamanhoMiniatura(altura, largura, 1.6) : { width: LARGURA, height: altura * U_PX * 2 }), backgroundImage: `url("${urlDaFoto(imagem)}")` }}
         onPointerDown={descer} onPointerMove={mover} onPointerUp={soltar} onPointerCancel={soltar}
         role="img" aria-label={t('Área das portas')}>
         <div className="fm-area-caixa" style={{ left: `${x}%`, top: `${y}%`, width: `${w}%`, height: `${h}%` }} />
@@ -90,18 +95,19 @@ function AreaPortas({ imagem, altura, area, onChange }) {
 export default function FotosModelo({ form, setForm }) {
   useI18n()
   const altura = form.altura_u || 1
+  const largura = form.largura_rack || 100
   const temPortas = (form.portas_rj45 || 0) + (form.portas_sfp || 0) > 0
   return (
     <div className="fm">
       <div className="fm-titulo">{t('Fotos do equipamento')} <small>{t('opcional · PNG, JPEG ou WebP')}</small></div>
       <div className="fm-envios">
-        <Envio rotulo={t('Frente')} imagem={form.imagem_frente} altura={altura}
+        <Envio rotulo={t('Frente')} imagem={form.imagem_frente} altura={altura} largura={largura}
           onChange={(imagem) => setForm(f => ({ ...f, imagem_frente: imagem, area_portas: imagem ? f.area_portas : null }))} />
-        <Envio rotulo={t('Traseira')} imagem={form.imagem_traseira} altura={altura}
+        <Envio rotulo={t('Traseira')} imagem={form.imagem_traseira} altura={altura} largura={largura}
           onChange={(imagem) => setForm(f => ({ ...f, imagem_traseira: imagem }))} />
       </div>
       {form.imagem_frente && temPortas && (
-        <AreaPortas imagem={form.imagem_frente} altura={altura} area={form.area_portas}
+        <AreaPortas imagem={form.imagem_frente} altura={altura} largura={largura} area={form.area_portas}
           onChange={(area) => setForm(f => ({ ...f, area_portas: area }))} />
       )}
     </div>

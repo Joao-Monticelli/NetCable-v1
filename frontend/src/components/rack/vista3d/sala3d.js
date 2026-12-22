@@ -7,6 +7,7 @@ import { desenharFrente, desenharRotulo } from './frente3d'
 import { fotoDoModelo, imagemCarregada } from '../fotoModelo'
 import { classeStatus } from '../../../utils/mapa'
 import { listarRacksOrdenados, equipamentosDoRack, listarCabos, usosDoEquipamento, corDoCabo } from '../vista/modeloRack'
+import { xDe, larguraDe, ehBandeja, ehTorre } from '../rackUtils'
 
 const U = 0.04445
 const LARGURA_19 = 0.4826
@@ -19,8 +20,9 @@ const Z_CARRINHO = 0.1                            // carts stand in line with th
 
 const PROFUNDIDADE_TIPO = {
   'Patch Panel': 0.06, 'Organizador de Cabos': 0.08, 'Switch Gerenciável': 0.3, 'Switch Não Gerenciável': 0.25,
-  'Roteador': 0.3, 'Firewall': 0.35, 'Servidor': 0.68, 'Storage/NAS': 0.6, 'Nobreak': 0.55,
+  'Roteador': 0.3, 'Firewall': 0.35, 'Servidor': 0.68, 'Storage/NAS': 0.6, 'Nobreak': 0.55, 'Bandeja': 0.6,
 }
+const PROFUNDIDADE_TORRE = 0.62 // a Dell T610 is about 63 cm deep
 const COR_LED = { online: 0x22c55e, offline: 0xef4444, inalcancavel: 0xf59e0b, visual: 0x475569 }
 
 export class Sala3D {
@@ -237,20 +239,50 @@ export class Sala3D {
     return g
   }
 
+  // A rack shelf: a perforated plate with a front lip, where tower cases stand.
+  criarBandeja(n, xRack, m) {
+    const d = n.data
+    const w = LARGURA_19 * larguraDe(n) / 100
+    const xc = xRack - LARGURA_19 / 2 + (xDe(n) + larguraDe(n) / 2) / 100 * LARGURA_19
+    const prof = PROFUNDIDADE_TIPO.Bandeja
+    const yBase = BASE + (d.rackU - 1) * U
+    const g = new THREE.Group()
+    g.userData = { tipo: 'no', id: n.id }
+    const parte = (geo, x, y, z) => {
+      const mesh = new THREE.Mesh(geo, m.metalClaro)
+      mesh.position.set(x, y, z); mesh.castShadow = true; mesh.receiveShadow = true
+      g.add(mesh)
+    }
+    parte(new THREE.BoxGeometry(w, 0.003, prof), xc, yBase + 0.004, Z_FRENTE - prof / 2)       // plate
+    parte(new THREE.BoxGeometry(w, U * 0.9, 0.003), xc, yBase + U * 0.45, Z_FRENTE + 0.001)   // front lip
+    this.dinamicos.add(g)
+    const led = new THREE.Mesh(new THREE.SphereGeometry(0.001, 4, 4), new THREE.MeshBasicMaterial({ color: COR_LED.visual }))
+    led.visible = false
+    this.equipamentos.set(n.id, {
+      mesh: g, led, node: n, solto: false, bandeja: true, portas: new Map(), y: yBase + U / 2, h: U, xRack, xCentro: xc, largura: w,
+      assinatura: assinaturaVisual(d),
+    })
+  }
+
   criarEquipamento(n, xRack, cabos, m) {
     const d = n.data
+    if (ehBandeja(n)) return this.criarBandeja(n, xRack, m)
     const alturaU = d.alturaU || 1
     const h = alturaU * U - 0.0025
-    const prof = PROFUNDIDADE_TIPO[d.tipo] || 0.35
     const canvas = document.createElement('canvas')
     const modelo = this.modelos.get(d.modeloId)
+    const torre = ehTorre(modelo)
+    const prof = torre ? PROFUNDIDADE_TORRE : (PROFUNDIDADE_TIPO[d.tipo] || 0.35)
+    // Across the rack: towers side by side on a shelf take part of the width.
+    const w = LARGURA_19 * larguraDe(n) / 100 - (larguraDe(n) < 100 ? 0.004 : 0)
+    const xc = xRack - LARGURA_19 / 2 + (xDe(n) + larguraDe(n) / 2) / 100 * LARGURA_19
     const fotoFrente = this.fotoCarregada(modelo, 'frente')
     const fotoTraseira = this.fotoCarregada(modelo, 'traseira')
-    const desenho = desenharFrente(canvas, d, modelo, usosDoEquipamento(n.id, cabos, this.modelos), fotoFrente)
+    const desenho = desenharFrente(canvas, d, modelo, usosDoEquipamento(n.id, cabos, this.modelos), fotoFrente, larguraDe(n))
     const textura = new THREE.CanvasTexture(canvas)
     textura.colorSpace = THREE.SRGBColorSpace
     textura.anisotropy = this.renderer.capabilities.getMaxAnisotropy()
-    const lateral = d.tipo?.startsWith('Switch') ? m.metalClaro : (d.tipo === 'Patch Panel' || d.tipo === 'Organizador de Cabos' ? m.preto : m.metalEscuro)
+    const lateral = torre ? m.metalEscuro : d.tipo?.startsWith('Switch') ? m.metalClaro : (d.tipo === 'Patch Panel' || d.tipo === 'Organizador de Cabos' ? m.preto : m.metalEscuro)
     const frente = new THREE.MeshStandardMaterial({ map: textura, roughness: 0.55, metalness: 0.25 })
     const fundo = new THREE.MeshStandardMaterial({ color: 0x1b1e23, roughness: 0.7 })
     if (fotoTraseira) {
@@ -260,30 +292,31 @@ export class Sala3D {
       tex.needsUpdate = true
       fundo.map = tex; fundo.color.setHex(0xffffff); fundo.roughness = 0.6; fundo.metalness = 0.2
     }
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(LARGURA_19, h, prof), [lateral, lateral, lateral, lateral, frente, fundo])
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, prof), [lateral, lateral, lateral, lateral, frente, fundo])
     const y = BASE + (d.rackU - 1) * U + alturaU * U / 2
-    mesh.position.set(xRack, y, Z_FRENTE - prof / 2 + 0.004)
+    mesh.position.set(xc, y, Z_FRENTE - prof / 2 + (torre ? -0.01 : 0.004))
     mesh.castShadow = true; mesh.receiveShadow = true
     mesh.userData = { tipo: 'no', id: n.id }
     this.dinamicos.add(mesh)
 
     // Status LED: a small glowing dot that blinks when the device is down.
     const led = new THREE.Mesh(new THREE.SphereGeometry(0.0042, 12, 8), new THREE.MeshBasicMaterial({ color: COR_LED[classeStatus(d)] }))
-    led.position.set(xRack - LARGURA_19 / 2 + desenho.led.u * LARGURA_19, y + h / 2 - desenho.led.v * h, Z_FRENTE + 0.006)
+    const zFace = Z_FRENTE + (torre ? -0.008 : 0.006)
+    led.position.set(xc - w / 2 + desenho.led.u * w, y + h / 2 - desenho.led.v * h, zFace)
     this.dinamicos.add(led)
 
     // Fans at the back of active equipment.
     if (!fotoTraseira && ['Servidor', 'Storage/NAS', 'Switch Gerenciável', 'Firewall'].includes(d.tipo)) {
       const helice = new THREE.Mesh(new THREE.CircleGeometry(Math.min(0.018, h / 2.4), 5), new THREE.MeshStandardMaterial({ color: 0x0f1115, side: THREE.DoubleSide }))
-      helice.position.set(xRack + 0.12, y, Z_FRENTE - prof - 0.002)
+      helice.position.set(xc + Math.min(0.12, w / 4), y, Z_FRENTE - prof - 0.002)
       helice.rotation.y = Math.PI
       this.dinamicos.add(helice)
       this.ventoinhas.push({ mesh: helice, id: n.id })
     }
 
     const portas = new Map(desenho.portas.map(p => [p.id, new THREE.Vector3(
-      xRack - LARGURA_19 / 2 + p.u * LARGURA_19, y + h / 2 - p.v * h, Z_FRENTE + 0.01)]))
-    this.equipamentos.set(n.id, { mesh, led, canvas, textura, node: n, modelo, fotoFrente, portas, y, h, xRack, assinatura: assinaturaVisual(d) })
+      xc - w / 2 + p.u * w, y + h / 2 - p.v * h, zFace + 0.004)]))
+    this.equipamentos.set(n.id, { mesh, led, canvas, textura, node: n, modelo, fotoFrente, portas, y, h, xRack, xCentro: xc, largura: w, assinatura: assinaturaVisual(d) })
   }
 
   fotoCarregada(modelo, lado) {
@@ -366,7 +399,7 @@ export class Sala3D {
     const p = eq.portas.get(ponta.handle)
     if (p) return p.clone()
     const lado = ponta.handle === 'left' ? -1 : 1
-    return new THREE.Vector3(eq.xRack + lado * (LARGURA_19 / 2 - 0.02), eq.y, Z_FRENTE + 0.01)
+    return new THREE.Vector3(eq.xCentro + lado * (eq.largura / 2 - 0.02), eq.y, Z_FRENTE + 0.01)
   }
 
   criarCabo(cabo, posRack) {
@@ -423,8 +456,8 @@ export class Sala3D {
       eq.node = n
       eq.led.material.color.setHex(COR_LED[classeStatus(n.data)])
       const assinatura = assinaturaVisual(n.data)
-      if (!eq.solto && assinatura !== eq.assinatura) {
-        desenharFrente(eq.canvas, n.data, eq.modelo, usosDoEquipamento(id, cabos, this.modelos), eq.fotoFrente)
+      if (!eq.solto && !eq.bandeja && assinatura !== eq.assinatura) {
+        desenharFrente(eq.canvas, n.data, eq.modelo, usosDoEquipamento(id, cabos, this.modelos), eq.fotoFrente, larguraDe(n))
         eq.textura.needsUpdate = true
       }
       eq.assinatura = assinatura

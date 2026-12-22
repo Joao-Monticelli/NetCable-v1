@@ -28,7 +28,7 @@ To keep backups on another dataset, add a second volume (e.g. `/mnt/tank/backups
 
 ## Updating
 
-Apps → netcable → **Update** (or pin a version such as `ghcr.io/joao-monticelli/netcable:1.3.0` in the YAML and change it
+Apps → netcable → **Update** (or pin a version such as `ghcr.io/joao-monticelli/netcable:1.4.0` in the YAML and change it
 when you want to upgrade). `:latest` only moves on releases. Database upgrades run automatically, even across several
 versions, and an untouched copy of the database is saved first in `backups/` (see *Upgrading* in the README for how to
 go back).
